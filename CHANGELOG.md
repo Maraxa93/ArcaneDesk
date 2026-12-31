@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.2-alpha
+- Fixed the main addon window returning to the screen center after being reopened or recreated.
+- Saved the main window's normalized screen position in character SavedVariables after dragging and when hiding.
+- Restored the saved position on creation and safely adjusted it when screen resolution or UI scale changes.
+
 ## 0.8.1-alpha
 - Changed profession discovery to use the character's learned profession indices from GetProfessions and GetProfessionInfo.
 - Filtered Services and Profession Catalog to show only professions confirmed as learned by the current character.
