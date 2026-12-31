@@ -828,6 +828,17 @@ function ns:ScanOpenProfessionRecipes(professionKey)
         if infoOK and type(value) == "table" then info = value end
     end
 
+    -- Resolve the actual open profession instead of trusting the last UI button
+    -- pressed. The player can also switch professions directly in Blizzard's UI.
+    local actualProfessionID = info and (
+        tonumber(info.parentProfessionID) or tonumber(info.professionID)
+    )
+    if not actualProfessionID and type(api.GetTradeSkillLine) == "function" then
+        local lineOK, currentSkillLineID = pcall(api.GetTradeSkillLine)
+        if lineOK then actualProfessionID = tonumber(currentSkillLineID) end
+    end
+    local actualProfessionKey = tostring(actualProfessionID or professionKey or "current")
+
     local recipes = {}
     local knownCount = 0
     for _, recipeSpellID in ipairs(recipeIDs) do
@@ -851,10 +862,10 @@ function ns:ScanOpenProfessionRecipes(professionKey)
     end
 
     local characterKey = GetProfessionCharacterKey()
-    local cacheKey = characterKey .. ":" .. tostring(professionKey or "current")
+    local cacheKey = characterKey .. ":" .. actualProfessionKey
     local now = type(time) == "function" and time() or 0
     profile.professionRecipeCache[cacheKey] = {
-        professionKey = tostring(professionKey or ""),
+        professionKey = actualProfessionKey,
         professionName = info and tostring(info.professionName or info.name or "") or "",
         skillLevel = info and tonumber(info.skillLevel) or 0,
         maxSkillLevel = info and tonumber(info.maxSkillLevel) or 0,
@@ -863,6 +874,8 @@ function ns:ScanOpenProfessionRecipes(professionKey)
         knownCount = knownCount,
     }
 
+    self.ActiveProfessionKey = actualProfessionKey
+    self.currentProfessionCatalogKey = actualProfessionKey
     if self.ScanProfessions then self:ScanProfessions(true) end
     if self.RefreshUI then self:RefreshUI() end
     return true, #recipes
