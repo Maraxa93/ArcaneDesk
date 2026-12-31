@@ -399,6 +399,9 @@ function ns:RefreshEnchantingUI()
     local recipes = {}
     for _, recipe in ipairs(sourceRecipes) do
         local searchable = string.lower(tostring(recipe.name or ""))
+            .. " " .. string.lower(tostring(recipe.englishName or ""))
+            .. " " .. string.lower(tostring(recipe.description or ""))
+            .. " " .. string.lower(tostring(recipe.category or ""))
             .. " " .. tostring(recipe.recipeID or "")
             .. " " .. tostring(recipe.spellID or "")
         if query == "" or searchable:find(query, 1, true) then
@@ -434,17 +437,19 @@ function ns:RefreshEnchantingUI()
         local row = self.enchantingRows[recipe.key]
         if not row then
             row = CreateFrame("Frame", nil, self.enchantingChild)
-            row:SetSize(590, 36)
-            row.name = Label(row, "", "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 2, -9, 245)
-            row.state = Label(row, "", "GameFontHighlightSmall", "TOPRIGHT", row, "TOPRIGHT", -8, -10, 90)
+            row:SetSize(590, 58)
+            row.name = Label(row, "", "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 2, -5, 245)
+            row.description = Label(row, "", "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 2, -24, 245)
+            if row.description.SetMaxLines then row.description:SetMaxLines(2) end
+            row.state = Label(row, "", "GameFontHighlightSmall", "TOPRIGHT", row, "TOPRIGHT", -8, -6, 90)
 
             row.offer = Button(row, "Hidden", 74, 22)
-            row.offer:SetPoint("TOPLEFT", row, "TOPLEFT", 260, -6)
+            row.offer:SetPoint("TOPLEFT", row, "TOPLEFT", 260, -20)
             row.price = EditBox(row, 125, 48)
             row.price:SetJustifyH("CENTER")
-            row.price:SetPoint("TOPLEFT", row, "TOPLEFT", 344, -5)
+            row.price:SetPoint("TOPLEFT", row, "TOPLEFT", 344, -19)
             row.save = Button(row, "Save", 58, 22)
-            row.save:SetPoint("TOPLEFT", row, "TOPLEFT", 480, -6)
+            row.save:SetPoint("TOPLEFT", row, "TOPLEFT", 480, -19)
 
             local recipeKey = recipe.key
             row.offer:SetScript("OnClick", function()
@@ -467,8 +472,9 @@ function ns:RefreshEnchantingUI()
         end
 
         row.name:SetText(recipe.name)
+        row.description:SetText(recipe.description or "")
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", self.enchantingChild, "TOPLEFT", 4, -((index - 1) * 38) - 4)
+        row:SetPoint("TOPLEFT", self.enchantingChild, "TOPLEFT", 4, -((index - 1) * 60) - 4)
 
         if recipe.learned == true then
             local config = self:GetEnchantingOffer(recipe.key)
@@ -501,7 +507,7 @@ function ns:RefreshEnchantingUI()
         if not visibleKeys[key] then row:Hide() end
     end
 
-    self.enchantingChild:SetHeight(math.max(40, (#recipes * 38) + 8))
+    self.enchantingChild:SetHeight(math.max(40, (#recipes * 60) + 8))
 end
 
 function ns:CreateProviderPage(parent)
