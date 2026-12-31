@@ -42,6 +42,16 @@ local function AddSectionDivider(parent, y)
     return line
 end
 
+local function CreateScrollArea(parent, topOffset, rightOffset)
+    local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, topOffset or -70)
+    scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", rightOffset or -28, 8)
+    local child = CreateFrame("Frame", nil, scroll)
+    child:SetSize(600, 1)
+    scroll:SetScrollChild(child)
+    return scroll, child
+end
+
 function ns:CreateServicesPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
@@ -100,7 +110,14 @@ function ns:CreateCatalogPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
     Label(page, "Service item catalogue", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Choose the exact items and destinations you want to advertise. Each selection is saved locally.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 640)
+    Label(page, "Choose the exact items and destinations you want to advertise.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 500)
+
+    self.catalogScanStatus = Label(page, "Spellbook scan pending...", "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 8, -50, 500)
+    local rescan = Button(page, "Rescan", 78, 22)
+    rescan:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -44)
+    rescan:SetScript("OnClick", function()
+        if ns.ScanSpellbook then ns:ScanSpellbook() end
+    end)
 
     self.catalogRows = {}
     local categories = {
@@ -110,8 +127,8 @@ function ns:CreateCatalogPage(parent)
     }
     self.catalogCategoryButtons = {}
     for index, category in ipairs(categories) do
-        local button = Button(page, category.label, 112, 25)
-        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 120), -60)
+        local button = Button(page, category.label, 112, 24)
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 120), -70)
         local categoryID = category.id
         button:SetScript("OnClick", function()
             self:ShowCatalogCategory(categoryID)
@@ -122,11 +139,12 @@ function ns:CreateCatalogPage(parent)
         self.catalogRows[categoryID] = {}
         for rowIndex, item in ipairs(definitions) do
             local row = CreateFrame("Frame", nil, page)
-            row:SetSize(640, 41)
-            row:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -96 - ((rowIndex - 1) * 41))
+            row:SetSize(640, 39)
+            row:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -103 - ((rowIndex - 1) * 39))
 
-            local name = Label(row, item.name, "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 0, -4, 200)
-            local detail = Label(row, item.detail, "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 0, -22, 215)
+            local name = Label(row, item.name, "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 0, -3, 200)
+            local detail = Label(row, item.detail, "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 0, -21, 215)
+            local detected = Label(row, "Unknown", "GameFontNormalSmall", "TOPRIGHT", row, "TOPRIGHT", -8, -5, 90)
 
             local offer = Button(row, "Hidden", 78, 22)
             offer:SetPoint("TOPLEFT", row, "TOPLEFT", 225, -8)
@@ -138,7 +156,7 @@ function ns:CreateCatalogPage(parent)
             local save = Button(row, "Save", 62, 22)
             save:SetPoint("TOPLEFT", row, "TOPLEFT", 455, -8)
 
-            local categoryID, itemKey = category.id, item.key
+            local itemKey = item.key
             offer:SetScript("OnClick", function()
                 local group = ns:GetProfile().catalog[categoryID]
                 ns:SetCatalogItemEnabled(categoryID, itemKey, not group[itemKey].enabled)
@@ -156,7 +174,7 @@ function ns:CreateCatalogPage(parent)
             end)
 
             self.catalogRows[categoryID][itemKey] = {
-                row = row, name = name, detail = detail, offer = offer, price = price,
+                row = row, name = name, detail = detail, detected = detected, offer = offer, price = price,
             }
         end
     end
@@ -177,6 +195,16 @@ end
 
 function ns:RefreshCatalogUI()
     local profile = self:GetProfile()
+    local scan = self.SpellScan
+
+    if self.catalogScanStatus then
+        if scan and scan.available then
+            self.catalogScanStatus:SetText(scan.message or "Spellbook scanned.")
+        else
+            self.catalogScanStatus:SetText(scan and scan.message or "Spellbook scan pending...")
+        end
+    end
+
     for category, rows in pairs(self.catalogRows or {}) do
         local settings = profile.catalog[category] or {}
         for key, widgets in pairs(rows) do
@@ -186,6 +214,17 @@ function ns:RefreshCatalogUI()
                 if not widgets.price:HasFocus() then
                     widgets.price:SetText(config.price or "")
                 end
+
+                if not scan or not scan.available then
+                    widgets.detected:SetText("Unknown")
+                elseif scan.knownCatalog[category] and scan.knownCatalog[category][key] then
+                    widgets.detected:SetText("Learned")
+                elseif (category == "food" and (scan.counts.food or 0) > 0)
+                    or (category == "water" and (scan.counts.water or 0) > 0) then
+                    widgets.detected:SetText("Rank unclear")
+                else
+                    widgets.detected:SetText("Not learned")
+                end
             end
         end
     end
@@ -193,6 +232,153 @@ function ns:RefreshCatalogUI()
     for category, button in pairs(self.catalogCategoryButtons or {}) do
         button:SetText(category == self.currentCatalogCategory and ("[" .. category:upper() .. "]") or category:upper())
     end
+end
+
+function ns:CreateSpellbookPage(parent)
+    local page = CreateFrame("Frame", nil, parent)
+    page:SetAllPoints(parent)
+    Label(page, "Spellbook detection", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
+    Label(page, "Mage service spells found in your character's current spellbook.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 480)
+
+    self.spellbookStatus = Label(page, "Waiting for spellbook scan...", "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 8, -56, 500)
+    local rescan = Button(page, "Rescan spellbook", 130, 24)
+    rescan:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -48)
+    rescan:SetScript("OnClick", function()
+        if ns.ScanSpellbook then ns:ScanSpellbook() end
+    end)
+
+    local scroll, child = CreateScrollArea(page, -88, -28)
+    self.spellbookScroll = scroll
+    self.spellbookChild = child
+    self.spellbookRows = {}
+    self.spellbookEmpty = Label(child, "No matching Mage service spells detected yet.", "GameFontHighlight", "TOPLEFT", child, "TOPLEFT", 4, -4, 560)
+    return page
+end
+
+function ns:RefreshSpellbookUI()
+    local scan = self.SpellScan
+    if not self.spellbookStatus then return end
+
+    if scan and scan.available then
+        self.spellbookStatus:SetText(scan.message or "Spellbook scan complete.")
+    else
+        self.spellbookStatus:SetText(scan and scan.message or "Waiting for spellbook scan...")
+    end
+
+    local spells = scan and scan.relevantSpells or {}
+    if #spells == 0 then
+        self.spellbookEmpty:Show()
+    else
+        self.spellbookEmpty:Hide()
+    end
+
+    for index, spell in ipairs(spells) do
+        local row = self.spellbookRows[index]
+        if not row then
+            row = CreateFrame("Frame", nil, self.spellbookChild)
+            row:SetSize(590, 27)
+            row.name = Label(row, "", "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 2, -4, 470)
+            row.category = Label(row, "", "GameFontHighlightSmall", "TOPRIGHT", row, "TOPRIGHT", -8, -4, 105)
+            self.spellbookRows[index] = row
+        end
+        local rankText = spell.subName ~= "" and (" (" .. spell.subName .. ")") or ""
+        row.name:SetText(spell.name .. rankText)
+        row.category:SetText(string.upper(spell.category))
+        row:SetPoint("TOPLEFT", self.spellbookChild, "TOPLEFT", 4, -((index - 1) * 29) - 4)
+        row:Show()
+    end
+
+    for index = #spells + 1, #self.spellbookRows do
+        self.spellbookRows[index]:Hide()
+    end
+    self.spellbookChild:SetHeight(math.max(40, (#spells * 29) + 8))
+end
+
+function ns:CreateEnchantingPage(parent)
+    local page = CreateFrame("Frame", nil, parent)
+    page:SetAllPoints(parent)
+    Label(page, "Enchanting catalogue", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
+    Label(page, "Recipes are read from the character's learned Enchanting profession.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 490)
+
+    self.enchantingStatus = Label(page, "Waiting for profession scan...", "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 8, -56, 490)
+    local rescan = Button(page, "Rescan", 78, 22)
+    rescan:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -48)
+    rescan:SetScript("OnClick", function()
+        if ns.ScanSpellbook then ns:ScanSpellbook() end
+    end)
+
+    local scroll, child = CreateScrollArea(page, -84, -28)
+    self.enchantingScroll = scroll
+    self.enchantingChild = child
+    self.enchantingRows = {}
+    self.enchantingEmpty = Label(child, "No learned Enchanting recipes detected.", "GameFontHighlight", "TOPLEFT", child, "TOPLEFT", 4, -4, 560)
+    return page
+end
+
+function ns:RefreshEnchantingUI()
+    if not self.enchantingStatus then return end
+
+    local scan = self.EnchantingScan
+    local recipes = self.EnchantingRecipes or {}
+    self.enchantingStatus:SetText(scan and scan.message or "Waiting for profession scan...")
+
+    if #recipes == 0 then
+        self.enchantingEmpty:Show()
+    else
+        self.enchantingEmpty:Hide()
+    end
+
+    local profile = self:GetProfile()
+    for index, recipe in ipairs(recipes) do
+        local row = self.enchantingRows[recipe.key]
+        if not row then
+            row = CreateFrame("Frame", nil, self.enchantingChild)
+            row:SetSize(590, 36)
+            row.name = Label(row, "", "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 2, -9, 245)
+            row.offer = Button(row, "Hidden", 74, 22)
+            row.offer:SetPoint("TOPLEFT", row, "TOPLEFT", 260, -6)
+            row.price = EditBox(row, 125, 48)
+            row.price:SetJustifyH("CENTER")
+            row.price:SetPoint("TOPLEFT", row, "TOPLEFT", 344, -5)
+            row.save = Button(row, "Save", 58, 22)
+            row.save:SetPoint("TOPLEFT", row, "TOPLEFT", 480, -6)
+
+            local recipeKey = recipe.key
+            row.offer:SetScript("OnClick", function()
+                local config = ns:GetEnchantingOffer(recipeKey)
+                ns:SetEnchantingOfferEnabled(recipeKey, not config.enabled)
+            end)
+
+            local function SavePrice()
+                ns:SetEnchantingOfferPrice(recipeKey, row.price:GetText())
+                row.price:ClearFocus()
+            end
+            row.save:SetScript("OnClick", SavePrice)
+            row.price:SetScript("OnEnterPressed", SavePrice)
+            row.price:SetScript("OnEscapePressed", function(self)
+                self:SetText(ns:GetEnchantingOffer(recipeKey).price or "")
+                self:ClearFocus()
+            end)
+
+            self.enchantingRows[recipe.key] = row
+        end
+
+        local config = self:GetEnchantingOffer(recipe.key)
+        row.name:SetText(recipe.name)
+        row.offer:SetText(config.enabled and "Offered" or "Hidden")
+        if not row.price:HasFocus() then
+            row.price:SetText(config.price or "")
+        end
+        row:SetPoint("TOPLEFT", self.enchantingChild, "TOPLEFT", 4, -((index - 1) * 38) - 4)
+        row:Show()
+    end
+
+    local visibleKeys = {}
+    for _, recipe in ipairs(recipes) do visibleKeys[recipe.key] = true end
+    for key, row in pairs(self.enchantingRows) do
+        if not visibleKeys[key] then row:Hide() end
+    end
+    self.enchantingChild:SetHeight(math.max(40, (#recipes * 38) + 8))
 end
 
 function ns:CreateProviderPage(parent)
@@ -270,7 +456,7 @@ function ns:CreateSettingsPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
     Label(page, "Settings & information", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Mage Services " .. (self.VERSION or "0.3.0-alpha"), "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -58)
+    Label(page, "Mage Services " .. (self.VERSION or "0.4.0-alpha"), "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -58)
     Label(page, "Target interface: 16001 (WoW Forever 1.60.1)", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -84)
     Label(page, "Commands", "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -135)
     Label(page, "/msvc  - open or close Mage Services\n/mageservices  - alternative command", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -160, 610)
@@ -300,6 +486,8 @@ function ns:RefreshUI()
     end
 
     self:RefreshCatalogUI()
+    self:RefreshSpellbookUI()
+    self:RefreshEnchantingUI()
 end
 
 function ns:ShowTab(tabName)
@@ -340,7 +528,7 @@ function ns:CreateMainFrame()
     local title = Label(frame, "Mage Services", "GameFontHighlight", "TOP", frame, "TOP", 0, -8)
     title:SetWidth(260)
     title:SetJustifyH("CENTER")
-    local subtitle = Label(frame, "Universal Mage marketplace  |  " .. (self.VERSION or "0.3.0-alpha"), "GameFontNormalSmall", "TOP", frame, "TOP", 0, -34)
+    local subtitle = Label(frame, "Universal Mage marketplace  |  " .. (self.VERSION or "0.4.0-alpha"), "GameFontNormalSmall", "TOP", frame, "TOP", 0, -34)
     subtitle:SetWidth(450)
     subtitle:SetJustifyH("CENTER")
 
@@ -350,7 +538,9 @@ function ns:CreateMainFrame()
 
     local tabs = {
         { id = "services", label = "Services" },
-        { id = "catalog", label = "Item Catalog" },
+        { id = "catalog", label = "Catalog" },
+        { id = "spellbook", label = "Spellbook" },
+        { id = "enchanting", label = "Enchanting" },
         { id = "provider", label = "Provider" },
         { id = "orders", label = "Orders" },
         { id = "settings", label = "Settings" },
@@ -358,10 +548,10 @@ function ns:CreateMainFrame()
 
     self.pages = {}
     self.tabs = {}
-    local tabWidth = math.floor((MAIN_WIDTH - 36 - ((#tabs - 1) * 6)) / #tabs)
+    local tabWidth = math.floor((MAIN_WIDTH - 36 - ((#tabs - 1) * 5)) / #tabs)
     for index, tab in ipairs(tabs) do
-        local button = Button(frame, tab.label, tabWidth, 26)
-        button:SetPoint("TOPLEFT", frame, "TOPLEFT", 18 + ((index - 1) * (tabWidth + 6)), -68)
+        local button = Button(frame, tab.label, tabWidth, 25)
+        button:SetPoint("TOPLEFT", frame, "TOPLEFT", 18 + ((index - 1) * (tabWidth + 5)), -68)
         local tabID = tab.id
         button:SetScript("OnClick", function() self:ShowTab(tabID) end)
         self.tabs[tabID] = button
@@ -369,6 +559,8 @@ function ns:CreateMainFrame()
 
     self.pages.services = self:CreateServicesPage(content)
     self.pages.catalog = self:CreateCatalogPage(content)
+    self.pages.spellbook = self:CreateSpellbookPage(content)
+    self.pages.enchanting = self:CreateEnchantingPage(content)
     self.pages.provider = self:CreateProviderPage(content)
     self.pages.orders = self:CreateOrdersPage(content)
     self.pages.settings = self:CreateSettingsPage(content)
