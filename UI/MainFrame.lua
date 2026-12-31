@@ -1502,6 +1502,13 @@ function ns:RefreshProfessionCatalogUI()
             break
         end
     end
+    if not selected and professions[1] then
+        selected = professions[1]
+        self.currentProfessionCatalogKey = tostring(selected.key)
+        for key, button in pairs(self.professionCatalogButtons) do
+            button:SetActive(key == tostring(self.currentProfessionCatalogKey), true)
+        end
+    end
 
     local recipes = {}
     if selected then
@@ -2195,7 +2202,7 @@ function ns:CreateMainFrame()
     local tabs = {
         { id = "overview", label = "Overview" },
         { id = "services", label = "Services" },
-        { id = "professions", label = "Profession Catalog" },
+        { id = "professions", label = "Professions" },
         { id = "catalog", label = "Item Catalog" },
         { id = "spellbook", label = "Spellbook" },
         { id = "enchanting", label = "Enchanting" },
