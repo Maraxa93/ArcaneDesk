@@ -2,8 +2,34 @@ local addonName, ns = ...
 ns = ns or _G.MageServices or {}
 _G.MageServices = ns
 
-local MAIN_WIDTH = 700
-local MAIN_HEIGHT = 520
+local MAIN_WIDTH = 960
+local MAIN_HEIGHT = 650
+
+local COLORS = {
+    window = { 0.055, 0.064, 0.082, 0.98 },
+    header = { 0.085, 0.095, 0.12, 1 },
+    sidebar = { 0.075, 0.084, 0.105, 1 },
+    panel = { 0.105, 0.118, 0.145, 1 },
+    card = { 0.125, 0.14, 0.17, 1 },
+    hover = { 0.17, 0.16, 0.14, 1 },
+    active = { 0.27, 0.19, 0.12, 1 },
+    gold = { 0.82, 0.66, 0.38, 1 },
+    text = { 0.91, 0.92, 0.95, 1 },
+    muted = { 0.61, 0.65, 0.72, 1 },
+    green = { 0.43, 0.78, 0.56, 1 },
+    red = { 0.84, 0.48, 0.43, 1 },
+}
+
+local function SetTextureColor(texture, color)
+    texture:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+end
+
+local function Background(parent, color, layer)
+    local texture = parent:CreateTexture(nil, layer or "BACKGROUND")
+    SetTextureColor(texture, color)
+    texture:SetAllPoints(parent)
+    return texture
+end
 
 local function Label(parent, text, font, point, relativeTo, relativePoint, x, y, width)
     local label = parent:CreateFontString(nil, "OVERLAY", font or "GameFontNormal")
@@ -14,14 +40,91 @@ local function Label(parent, text, font, point, relativeTo, relativePoint, x, y,
         label:SetJustifyH("LEFT")
         label:SetWordWrap(true)
     end
+    if font == "GameFontNormalLarge" then
+        label:SetTextColor(0.94, 0.82, 0.62)
+    elseif font == "GameFontHighlightSmall" or font == "GameFontNormalSmall" then
+        label:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+    else
+        label:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
+    end
     return label
 end
 
 local function Button(parent, text, width, height)
-    local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    button:SetSize(width or 110, height or 25)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetSize(width or 110, height or 30)
+
+    button.background = button:CreateTexture(nil, "BACKGROUND")
+    button.background:SetAllPoints(button)
+    SetTextureColor(button.background, COLORS.panel)
+
+    button.accent = button:CreateTexture(nil, "ARTWORK")
+    button.accent:SetWidth(3)
+    button.accent:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
+    button.accent:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
+    SetTextureColor(button.accent, COLORS.gold)
+    button.accent:Hide()
+
+    button.label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    button.label:SetPoint("LEFT", button, "LEFT", 10, 0)
+    button.label:SetPoint("RIGHT", button, "RIGHT", -10, 0)
+    button.label:SetJustifyH("CENTER")
+    button.label:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
+
+    function button:SetText(value)
+        self.label:SetText(value or "")
+    end
+
+    function button:SetActive(active)
+        self.active = active == true
+        if self.active then
+            SetTextureColor(self.background, COLORS.active)
+            self.accent:Show()
+            self.label:SetTextColor(0.98, 0.86, 0.65)
+        else
+            SetTextureColor(self.background, COLORS.panel)
+            self.accent:Hide()
+            self.label:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
+        end
+    end
+
     button:SetText(text or "")
+    button:SetScript("OnEnter", function(self)
+        if not self.active then SetTextureColor(self.background, COLORS.hover) end
+    end)
+    button:SetScript("OnLeave", function(self)
+        if not self.active then SetTextureColor(self.background, COLORS.panel) end
+    end)
+    button:SetScript("OnMouseDown", function(self)
+        if not self.active then SetTextureColor(self.background, COLORS.active) end
+    end)
+    button:SetScript("OnMouseUp", function(self)
+        if not self.active and self:IsMouseOver() then SetTextureColor(self.background, COLORS.hover) end
+    end)
     return button
+end
+
+local function CreatePanel(parent, width, height, x, y, color)
+    local panel = CreateFrame("Frame", nil, parent)
+    panel:SetSize(width, height)
+    panel:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    Background(panel, color or COLORS.card)
+    return panel
+end
+
+local function CreateMetricCard(parent, x, title, value, detail)
+    local card = CreatePanel(parent, 172, 112, x, -82, COLORS.card)
+    local accent = card:CreateTexture(nil, "ARTWORK")
+    accent:SetHeight(3)
+    accent:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+    accent:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, 0)
+    SetTextureColor(accent, COLORS.gold)
+
+    local heading = Label(card, title, "GameFontNormalSmall", "TOPLEFT", card, "TOPLEFT", 13, -19, 145)
+    local number = Label(card, value or "0", "GameFontNormalLarge", "TOPLEFT", card, "TOPLEFT", 13, -48, 145)
+    number:SetTextColor(0.96, 0.86, 0.68)
+    local caption = Label(card, detail or "", "GameFontHighlightSmall", "BOTTOMLEFT", card, "BOTTOMLEFT", 13, 12, 145)
+    return { frame = card, value = number, detail = caption, heading = heading }
 end
 
 local function EditBox(parent, width, maxLetters)
@@ -50,6 +153,96 @@ local function CreateScrollArea(parent, topOffset, rightOffset)
     child:SetSize(600, 1)
     scroll:SetScrollChild(child)
     return scroll, child
+end
+
+function ns:CreateOverviewPage(parent)
+    local page = CreateFrame("Frame", nil, parent)
+    page:SetAllPoints(parent)
+
+    Label(page, "Command center", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 4, -8)
+    Label(page, "Your Mage Services at a glance. Manage your services, catalogue and profession offers from one place.",
+        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 4, -34, 690)
+
+    self.overviewWidgets = {
+        provider = CreateMetricCard(page, 4, "PROVIDER STATUS", "OFFLINE", "Your local profile"),
+        services = CreateMetricCard(page, 186, "ACTIVE SERVICES", "0", "Service categories enabled"),
+        offers = CreateMetricCard(page, 368, "CATALOGUE OFFERS", "0", "Items currently advertised"),
+        enchants = CreateMetricCard(page, 550, "KNOWN ENCHANTS", "0 / 226", "Recipes detected on this character"),
+    }
+
+    local profilePanel = CreatePanel(page, 350, 190, 4, -218, COLORS.panel)
+    Label(profilePanel, "Provider profile", "GameFontNormalLarge", "TOPLEFT", profilePanel, "TOPLEFT", 16, -18)
+    self.overviewWidgets.profileName = Label(profilePanel, "No public display name set", "GameFontNormal", "TOPLEFT", profilePanel, "TOPLEFT", 16, -58, 310)
+    self.overviewWidgets.profileNote = Label(profilePanel, "Add a short note to describe your services.", "GameFontHighlightSmall", "TOPLEFT", profilePanel, "TOPLEFT", 16, -88, 310)
+    self.overviewWidgets.profileStatus = Label(profilePanel, "This profile is stored locally on this character.", "GameFontHighlightSmall", "BOTTOMLEFT", profilePanel, "BOTTOMLEFT", 16, 18, 310)
+
+    local quickPanel = CreatePanel(page, 350, 190, 370, -218, COLORS.panel)
+    Label(quickPanel, "Quick actions", "GameFontNormalLarge", "TOPLEFT", quickPanel, "TOPLEFT", 16, -18)
+    Label(quickPanel, "Jump straight to the tools you use most.", "GameFontHighlightSmall",
+        "TOPLEFT", quickPanel, "TOPLEFT", 16, -43, 310)
+
+    local manageEnchanting = Button(quickPanel, "Manage Enchanting", 145, 32)
+    manageEnchanting:SetPoint("TOPLEFT", quickPanel, "TOPLEFT", 16, -78)
+    manageEnchanting:SetScript("OnClick", function() self:ShowTab("enchanting") end)
+
+    local manageCatalog = Button(quickPanel, "Open Item Catalog", 145, 32)
+    manageCatalog:SetPoint("TOPLEFT", quickPanel, "TOPLEFT", 174, -78)
+    manageCatalog:SetScript("OnClick", function() self:ShowTab("catalog") end)
+
+    local manageServices = Button(quickPanel, "Manage Services", 145, 32)
+    manageServices:SetPoint("TOPLEFT", quickPanel, "TOPLEFT", 16, -124)
+    manageServices:SetScript("OnClick", function() self:ShowTab("services") end)
+
+    local manageProvider = Button(quickPanel, "Provider Profile", 145, 32)
+    manageProvider:SetPoint("TOPLEFT", quickPanel, "TOPLEFT", 174, -124)
+    manageProvider:SetScript("OnClick", function() self:ShowTab("provider") end)
+
+    return page
+end
+
+function ns:RefreshOverviewUI()
+    local widgets = self.overviewWidgets
+    if not widgets then return end
+
+    local profile = self:GetProfile()
+    local provider = profile.provider or {}
+    local enabledServices = 0
+    for _, serviceID in ipairs(self.ServiceOrder or {}) do
+        local setting = profile.services and profile.services[serviceID]
+        if setting and setting.enabled then enabledServices = enabledServices + 1 end
+    end
+
+    local activeOffers = 0
+    for _, group in pairs(profile.catalog or {}) do
+        for _, setting in pairs(group or {}) do
+            if type(setting) == "table" and setting.enabled then activeOffers = activeOffers + 1 end
+        end
+    end
+    for _, setting in pairs(profile.enchantingOffers or {}) do
+        if type(setting) == "table" and setting.enabled then activeOffers = activeOffers + 1 end
+    end
+
+    local known = #(self.KnownEnchantingRecipes or {})
+    local total = #(self.EnchantingRecipes or {})
+    widgets.provider.value:SetText(provider.enabled and "AVAILABLE" or "OFFLINE")
+    widgets.provider.value:SetTextColor(provider.enabled and COLORS.green[1] or COLORS.red[1],
+        provider.enabled and COLORS.green[2] or COLORS.red[2],
+        provider.enabled and COLORS.green[3] or COLORS.red[3])
+    widgets.provider.detail:SetText(provider.enabled and "Profile enabled locally" or "Profile currently disabled")
+    widgets.services.value:SetText(tostring(enabledServices))
+    widgets.services.detail:SetText("Service categories enabled")
+    widgets.offers.value:SetText(tostring(activeOffers))
+    widgets.offers.detail:SetText("Offers marked as visible")
+    widgets.enchants.value:SetText(tostring(known) .. " / " .. (total > 0 and tostring(total) or "226"))
+    widgets.enchants.detail:SetText("Known Enchanting recipes")
+
+    local name = tostring(provider.displayName or "")
+    widgets.profileName:SetText(name ~= "" and name or "No public display name set")
+    local note = tostring(provider.note or "")
+    widgets.profileNote:SetText(note ~= "" and note or "Add a short note to describe your services.")
+    widgets.profileStatus:SetText(provider.enabled
+        and "Profile is enabled on this character. Network discovery is not active yet."
+        or "Your profile and settings are saved locally on this character.")
 end
 
 function ns:CreateServicesPage(parent)
@@ -617,6 +810,7 @@ function ns:RefreshUI()
     self:RefreshCatalogUI()
     self:RefreshSpellbookUI()
     self:RefreshEnchantingUI()
+    self:RefreshOverviewUI()
 end
 
 function ns:ShowTab(tabName)
@@ -624,50 +818,108 @@ function ns:ShowTab(tabName)
     for name, page in pairs(self.pages or {}) do
         if name == tabName then page:Show() else page:Hide() end
     end
+    for name, button in pairs(self.sidebarButtons or {}) do
+        button:SetActive(name == tabName)
+    end
     self:RefreshUI()
 end
 
 function ns:CreateMainFrame()
     if self.mainFrame then return end
 
-    local frame = CreateFrame("Frame", "MageServicesMainFrame", UIParent, "BasicFrameTemplateWithInset")
+    local frame = CreateFrame("Frame", "MageServicesMainFrame", UIParent)
     frame:SetSize(MAIN_WIDTH, MAIN_HEIGHT)
     frame:SetPoint("CENTER")
+    frame:SetFrameStrata("DIALOG")
     frame:SetMovable(true)
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
     frame:SetClampedToScreen(true)
+
+    Background(frame, COLORS.window)
+
+    local outerBorder = frame:CreateTexture(nil, "BORDER")
+    outerBorder:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    outerBorder:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    outerBorder:SetColorTexture(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 0.45)
+
+    local innerBackground = frame:CreateTexture(nil, "BACKGROUND")
+    innerBackground:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+    innerBackground:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
+    innerBackground:SetColorTexture(COLORS.window[1], COLORS.window[2], COLORS.window[3], 1)
+
+    local header = CreateFrame("Frame", nil, frame)
+    header:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+    header:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
+    header:SetHeight(70)
+    Background(header, COLORS.header)
+
+    local headerRule = header:CreateTexture(nil, "ARTWORK")
+    headerRule:SetHeight(2)
+    headerRule:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
+    headerRule:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
+    SetTextureColor(headerRule, COLORS.gold)
+
+    local logo = CreateFrame("Frame", nil, header)
+    logo:SetSize(38, 38)
+    logo:SetPoint("LEFT", header, "LEFT", 18, 0)
+    Background(logo, { 0.28, 0.19, 0.12, 1 })
+    local logoText = Label(logo, "M", "GameFontNormalLarge", "CENTER", logo, "CENTER", 0, 0)
+    logoText:SetTextColor(0.98, 0.85, 0.61)
+
+    local title = Label(header, "MAGE SERVICES", "GameFontNormalLarge", "TOPLEFT", header, "TOPLEFT", 68, -15, 300)
+    title:SetTextColor(0.96, 0.88, 0.73)
+    local subtitle = Label(header, "ARCANE SERVICE MARKETPLACE", "GameFontNormalSmall", "TOPLEFT", header, "TOPLEFT", 69, -43, 340)
+    subtitle:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+
+    self.headerVersion = Label(header, self.VERSION or "0.6.0-alpha", "GameFontNormalSmall",
+        "TOPRIGHT", header, "TOPRIGHT", -54, -28, 110)
+    self.headerVersion:SetJustifyH("RIGHT")
+    self.headerStatus = Label(header, "LOCAL PROFILE", "GameFontNormalSmall",
+        "TOPRIGHT", header, "TOPRIGHT", -180, -28, 120)
+    self.headerStatus:SetJustifyH("RIGHT")
+    self.headerStatus:SetTextColor(COLORS.green[1], COLORS.green[2], COLORS.green[3])
+
+    local close = CreateFrame("Button", nil, header, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", header, "TOPRIGHT", -5, -5)
+    close:SetScript("OnClick", function() frame:Hide() end)
 
     local moving = false
     frame:RegisterEvent("PLAYER_REGEN_DISABLED")
     frame:SetScript("OnEvent", function(self, event)
         if event == "PLAYER_REGEN_DISABLED" then moving = false end
     end)
-    frame:SetScript("OnDragStart", function(self)
+    header:EnableMouse(true)
+    header:RegisterForDrag("LeftButton")
+    header:SetScript("OnDragStart", function()
         if InCombatLockdown and InCombatLockdown() then return end
         moving = true
-        self:StartMoving()
+        frame:StartMoving()
     end)
-    frame:SetScript("OnDragStop", function(self)
+    header:SetScript("OnDragStop", function()
         if not moving then return end
         moving = false
-        if not (InCombatLockdown and InCombatLockdown()) then self:StopMovingOrSizing() end
+        if not (InCombatLockdown and InCombatLockdown()) then frame:StopMovingOrSizing() end
     end)
 
-    local title = Label(frame, "Mage Services", "GameFontHighlight", "TOP", frame, "TOP", 0, -8)
-    title:SetWidth(260)
-    title:SetJustifyH("CENTER")
-    local subtitle = Label(frame, "Universal Mage marketplace  |  " .. (self.VERSION or "0.5.0-alpha"), "GameFontNormalSmall", "TOP", frame, "TOP", 0, -34)
-    subtitle:SetWidth(450)
-    subtitle:SetJustifyH("CENTER")
+    local sidebar = CreateFrame("Frame", nil, frame)
+    sidebar:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -82)
+    sidebar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 12)
+    sidebar:SetWidth(162)
+    Background(sidebar, COLORS.sidebar)
+
+    Label(sidebar, "WORKSPACE", "GameFontNormalSmall", "TOPLEFT", sidebar, "TOPLEFT", 14, -18, 130)
+        :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
 
     local content = CreateFrame("Frame", nil, frame)
-    content:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -108)
+    content:SetPoint("TOPLEFT", frame, "TOPLEFT", 190, -86)
     content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -18, 18)
+    Background(content, COLORS.panel)
 
     local tabs = {
+        { id = "overview", label = "Overview" },
         { id = "services", label = "Services" },
-        { id = "catalog", label = "Catalog" },
+        { id = "catalog", label = "Item Catalog" },
         { id = "spellbook", label = "Spellbook" },
         { id = "enchanting", label = "Enchanting" },
         { id = "provider", label = "Provider" },
@@ -676,16 +928,19 @@ function ns:CreateMainFrame()
     }
 
     self.pages = {}
-    self.tabs = {}
-    local tabWidth = math.floor((MAIN_WIDTH - 36 - ((#tabs - 1) * 5)) / #tabs)
+    self.sidebarButtons = {}
+    self.tabs = self.sidebarButtons
+
     for index, tab in ipairs(tabs) do
-        local button = Button(frame, tab.label, tabWidth, 25)
-        button:SetPoint("TOPLEFT", frame, "TOPLEFT", 18 + ((index - 1) * (tabWidth + 5)), -68)
+        local button = Button(sidebar, tab.label, 144, 36)
+        button:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 9, -42 - ((index - 1) * 43))
         local tabID = tab.id
+        button:SetText(tab.label)
         button:SetScript("OnClick", function() self:ShowTab(tabID) end)
-        self.tabs[tabID] = button
+        self.sidebarButtons[tabID] = button
     end
 
+    self.pages.overview = self:CreateOverviewPage(content)
     self.pages.services = self:CreateServicesPage(content)
     self.pages.catalog = self:CreateCatalogPage(content)
     self.pages.spellbook = self:CreateSpellbookPage(content)
@@ -695,7 +950,7 @@ function ns:CreateMainFrame()
     self.pages.settings = self:CreateSettingsPage(content)
 
     self.mainFrame = frame
-    self:ShowTab("services")
+    self:ShowTab("overview")
     frame:Hide()
 end
 
