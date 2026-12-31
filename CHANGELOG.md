@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.6-alpha
+- Redesigned Item Catalog rows with spell icons, clear names and details, detection status, and spaced offer/price controls.
+- Added a scrollable Item Catalog workspace so all rows remain accessible.
+- Styled Food, Water and Portals category filters with the selected-tab highlight.
+- Redesigned Spellbook detection rows with spell icons, rank details and colored service-category labels.
+- Increased Spellbook row spacing and added scrolling for longer spell lists.
+
 ## 0.6.5-alpha
 - Fixed overlapping recipe names and descriptions in the Enchanting catalogue by increasing row height and separating text areas.
 - Vertically centered recipe icons and offer/price controls in the taller rows.
