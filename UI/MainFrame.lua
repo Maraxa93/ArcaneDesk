@@ -2405,7 +2405,7 @@ function ns:CreateSettingsPage(parent)
     Label(page, "ArcaneDesk " .. (self.VERSION or "0.5.0-alpha"), "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -58)
     Label(page, "Target interface: 16001 (WoW Forever 1.60.1)", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -84)
     Label(page, "Commands", "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -135)
-    Label(page, "/ad  - open or close ArcaneDesk\n/ad  - alternative command", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -160, 610)
+    Label(page, "/ad  - open or close ArcaneDesk", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -160, 610)
     AddSectionDivider(page, -220)
     Label(page, "Prices are text labels only. The addon does not collect gold, initiate trades, create portals or perform protected actions.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -244, 610)
     return page
@@ -4020,9 +4020,8 @@ function ns:ShowGoldReceiptDialog(orderID)
 end
 
 
-SLASH_MAGESERVICES1 = "/ad"
-SLASH_MAGESERVICES2 = "/ad"
-SlashCmdList.MAGESERVICES = function(message)
+SLASH_ARCANEDESK1 = "/ad"
+SlashCmdList.ARCANEDESK = function(message)
     local command, argument = (message or ""):match("^(%S+)%s*(.-)$")
     command = string.lower(command or "")
 
