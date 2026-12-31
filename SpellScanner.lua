@@ -103,9 +103,29 @@ function ns:OpenEnchantingProfession()
         available = true,
         professionFound = true,
         recipes = {},
-        message = "Opening Enchanting. Wait for its recipe list to load, then scan again.",
+        message = "Opening Enchanting and loading the full recipe list...",
     }
+
+    -- Show both learned and unlearned recipes in the profession window.
+    if type(api.SetShowLearned) == "function" then
+        pcall(api.SetShowLearned, true)
+    end
+    if type(api.SetShowUnlearned) == "function" then
+        pcall(api.SetShowUnlearned, true)
+    end
+
     if self.RefreshUI then self:RefreshUI() end
+
+    -- Opening a profession is asynchronous in the Forever UI. The events
+    -- below normally trigger the first scan; this delayed pass is a fallback.
+    if C_Timer and C_Timer.After then
+        C_Timer.After(1.0, function()
+            if ns.ScanEnchantingRecipes then
+                ns:ScanEnchantingRecipes()
+                if ns.RefreshUI then ns:RefreshUI() end
+            end
+        end)
+    end
     return true
 end
 
