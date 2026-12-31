@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2-alpha
+- Changed All Orders to show every request that has not been completed yet.
+- Changed History to show only orders with Completed status.
+- Updated the empty-state text to explain that completed orders move from All Orders into History.
+
 ## 0.7.1-alpha
 - Reworked the Orders entry form into a clearer two-row layout with a wider request-details field.
 - Added a centered empty-inbox card with contextual messages for each order filter.
