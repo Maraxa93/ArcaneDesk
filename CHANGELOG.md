@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.3-alpha
+- Corrected All Orders to include only open requests (Pending and Accepted).
+- Restored History to include all closed orders: Completed, Declined and Cancelled.
+- Clarified the empty-state descriptions for the two views.
+
 ## 0.7.2-alpha
 - Changed All Orders to show every request that has not been completed yet.
 - Changed History to show only orders with Completed status.
