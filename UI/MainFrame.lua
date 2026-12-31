@@ -493,23 +493,94 @@ function ns:CreateOverviewPage(parent)
     quickAccent:SetPoint("TOPRIGHT", quickPanel, "TOPRIGHT", -1, -1)
     SetTextureColor(quickAccent, COLORS.gold)
 
-    Label(quickPanel, "Quick actions", "GameFontNormalLarge", "TOPLEFT", quickPanel, "TOPLEFT", 16, -20)
-    Label(quickPanel, "Open a workspace directly.", "GameFontHighlightSmall",
-        "TOPLEFT", quickPanel, "TOPLEFT", 16, -45, 310)
+    self.overviewWidgets.quickPanelTitle = Label(quickPanel, "Quick actions", "GameFontNormalLarge",
+        "TOPLEFT", quickPanel, "TOPLEFT", 16, -20)
+    self.overviewWidgets.quickPanelSubtitle = Label(quickPanel, "Open a workspace directly.",
+        "GameFontHighlightSmall", "TOPLEFT", quickPanel, "TOPLEFT", 16, -45, 310)
 
     local actions = {
-        { label = "Enchanting", tab = "enchanting", x = 16, y = -76 },
-        { label = "Item Catalog", tab = "catalog", x = 174, y = -76 },
-        { label = "Services", tab = "services", x = 16, y = -122 },
-        { label = "Provider Profile", tab = "provider", x = 174, y = -122 },
+        { label = "Enchanting", tab = "enchanting" },
+        { label = "Item Catalog", tab = "catalog" },
+        { label = "Services", tab = "services" },
+        { label = "Provider Profile", tab = "provider" },
     }
+    self.overviewWidgets.quickButtons = {}
     for _, action in ipairs(actions) do
         local button = Button(quickPanel, action.label, 145, 32)
-        button:SetPoint("TOPLEFT", quickPanel, "TOPLEFT", action.x, action.y)
         local tab = action.tab
         button:SetScript("OnClick", function() self:ShowTab(tab) end)
+        self.overviewWidgets.quickButtons[tab] = button
     end
 
+    self.overviewWidgets.profilePanel = profilePanel
+    self.overviewWidgets.quickPanel = quickPanel
+
+    local function LayoutOverview()
+        local pageWidth = page:GetWidth() or 0
+        if pageWidth < 100 then return end
+
+        local availableWidth = math.max(280, pageWidth - 8)
+        local columns = availableWidth >= 740 and 4 or 2
+        local cardGap = 10
+        local cardHeight = columns == 4 and 112 or 92
+        local cardWidth = (availableWidth - 8 - ((columns - 1) * cardGap)) / columns
+        local cards = { self.overviewWidgets.provider, self.overviewWidgets.services,
+            self.overviewWidgets.offers, self.overviewWidgets.enchants }
+
+        for index, card in ipairs(cards) do
+            local column = (index - 1) % columns
+            local row = math.floor((index - 1) / columns)
+            card.frame:SetSize(cardWidth, cardHeight)
+            card.frame:ClearAllPoints()
+            card.frame:SetPoint("TOPLEFT", page, "TOPLEFT",
+                4 + (column * (cardWidth + cardGap)), -82 - (row * (cardHeight + 10)))
+            local textWidth = math.max(90, cardWidth - 26)
+            card.heading:SetWidth(textWidth)
+            card.value:SetWidth(textWidth)
+            card.detail:SetWidth(textWidth)
+        end
+
+        local rowCount = math.ceil(#cards / columns)
+        local panelsTop = -82 - (rowCount * (cardHeight + 10)) - 14
+        local panelGap = 12
+        local panelWidth = (availableWidth - 8 - panelGap) / 2
+        local panelHeight = 180
+
+        profilePanel:SetSize(panelWidth, panelHeight)
+        profilePanel:ClearAllPoints()
+        profilePanel:SetPoint("TOPLEFT", page, "TOPLEFT", 4, panelsTop)
+        quickPanel:SetSize(panelWidth, panelHeight)
+        quickPanel:ClearAllPoints()
+        quickPanel:SetPoint("TOPLEFT", page, "TOPLEFT", 4 + panelWidth + panelGap, panelsTop)
+
+        local profileTextWidth = math.max(120, panelWidth - 32)
+        self.overviewWidgets.profileName:SetWidth(profileTextWidth)
+        self.overviewWidgets.profileNote:SetWidth(profileTextWidth)
+        self.overviewWidgets.profileStatus:SetWidth(profileTextWidth)
+
+        local quickTextWidth = math.max(120, panelWidth - 32)
+        self.overviewWidgets.quickPanelTitle:SetWidth(quickTextWidth)
+        self.overviewWidgets.quickPanelSubtitle:SetWidth(quickTextWidth)
+
+        local buttonGap = 8
+        local buttonWidth = math.max(88, (panelWidth - 48) / 2)
+        local secondColumn = 16 + buttonWidth + buttonGap
+        local buttonPositions = {
+            enchanting = { 16, -76 },
+            catalog = { secondColumn, -76 },
+            services = { 16, -122 },
+            provider = { secondColumn, -122 },
+        }
+        for tab, button in pairs(self.overviewWidgets.quickButtons) do
+            local point = buttonPositions[tab]
+            button:SetSize(buttonWidth, 32)
+            button:ClearAllPoints()
+            button:SetPoint("TOPLEFT", quickPanel, "TOPLEFT", point[1], point[2])
+        end
+    end
+
+    page:SetScript("OnSizeChanged", LayoutOverview)
+    LayoutOverview()
     return page
 end
 
@@ -2002,7 +2073,9 @@ function ns:CreateOrdersPage(parent)
     Label(page, "Manage incoming service requests and track each order through completion.",
         "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 650)
 
+    self.ordersPage = page
     local form = CreatePanel(page, 690, 178, 6, -62, COLORS.card)
+    self.ordersFormPanel = form
     local formAccent = form:CreateTexture(nil, "ARTWORK")
     formAccent:SetHeight(2)
     formAccent:SetPoint("TOPLEFT", form, "TOPLEFT", 1, -1)
@@ -2013,30 +2086,30 @@ function ns:CreateOrdersPage(parent)
         "TOPLEFT", form, "TOPLEFT", 12, -16, 200)
         :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
 
-    Label(form, "PROVIDER / CUSTOMER", "GameFontNormalSmall",
+    local buyerLabel = Label(form, "PROVIDER / CUSTOMER", "GameFontNormalSmall",
         "TOPLEFT", form, "TOPLEFT", 12, -43, 145)
-        :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+    buyerLabel:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
     local buyer = EditBox(form, 152, 48)
     buyer:SetPoint("TOPLEFT", form, "TOPLEFT", 12, -66)
     buyer:SetText("")
 
-    Label(form, "SERVICE", "GameFontNormalSmall",
+    local serviceLabel = Label(form, "SERVICE", "GameFontNormalSmall",
         "TOPLEFT", form, "TOPLEFT", 178, -43, 145)
-        :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+    serviceLabel:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
     local service = EditBox(form, 154, 64)
     service:SetPoint("TOPLEFT", form, "TOPLEFT", 178, -66)
     service:SetText("")
 
-    Label(form, "PRICE", "GameFontNormalSmall",
+    local priceLabel = Label(form, "PRICE", "GameFontNormalSmall",
         "TOPLEFT", form, "TOPLEFT", 346, -43, 100)
-        :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+    priceLabel:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
     local price = EditBox(form, 110, 24)
     price:SetPoint("TOPLEFT", form, "TOPLEFT", 346, -66)
     price:SetText("")
 
-    Label(form, "REQUEST DETAILS", "GameFontNormalSmall",
+    local requestLabel = Label(form, "REQUEST DETAILS", "GameFontNormalSmall",
         "TOPLEFT", form, "TOPLEFT", 12, -104, 250)
-        :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+    requestLabel:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
     local request = EditBox(form, 470, 120)
     request:SetPoint("TOPLEFT", form, "TOPLEFT", 12, -128)
     request:SetText("")
@@ -2052,6 +2125,8 @@ function ns:CreateOrdersPage(parent)
 
     self.orderFormWidgets = {
         buyer = buyer, service = service, price = price, request = request,
+        buyerLabel = buyerLabel, serviceLabel = serviceLabel, priceLabel = priceLabel,
+        requestLabel = requestLabel, addOrder = addOrder, sendOnline = sendOnline,
     }
 
     addOrder:SetScript("OnClick", function()
@@ -2101,6 +2176,7 @@ function ns:CreateOrdersPage(parent)
         { id = "active", label = "Accepted" },
         { id = "history", label = "History" },
     }
+    self.orderFilterOptions = filters
     for index, filter in ipairs(filters) do
         local button = Button(page, filter.label, 112, 26)
         button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 120), -256)
@@ -2152,6 +2228,136 @@ function ns:CreateOrdersPage(parent)
     self.ordersEmptyHint:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
 
     self.currentOrderFilter = "all"
+
+    local function LayoutOrdersPage()
+        local pageWidth = page:GetWidth() or 0
+        if pageWidth < 100 then return end
+
+        local compact = pageWidth < 720
+        local formWidth = compact and math.max(420, pageWidth - 12) or math.min(690, pageWidth - 12)
+        local formHeight = compact and 238 or 178
+        form:SetSize(formWidth, formHeight)
+        form:ClearAllPoints()
+        form:SetPoint("TOPLEFT", page, "TOPLEFT", 6, -62)
+
+        if compact then
+            local innerWidth = formWidth - 24
+            local columnGap = 10
+            local columnWidth = (innerWidth - (2 * columnGap)) / 3
+            local columns = {
+                { label = buyerLabel, edit = buyer },
+                { label = serviceLabel, edit = service },
+                { label = priceLabel, edit = price },
+            }
+            for index, column in ipairs(columns) do
+                local x = 12 + ((index - 1) * (columnWidth + columnGap))
+                column.label:ClearAllPoints()
+                column.label:SetPoint("TOPLEFT", form, "TOPLEFT", x, -43)
+                column.label:SetWidth(columnWidth)
+                column.edit:ClearAllPoints()
+                column.edit:SetPoint("TOPLEFT", form, "TOPLEFT", x, -66)
+                column.edit:SetWidth(columnWidth)
+            end
+
+            requestLabel:ClearAllPoints()
+            requestLabel:SetPoint("TOPLEFT", form, "TOPLEFT", 12, -104)
+            requestLabel:SetWidth(innerWidth)
+            request:ClearAllPoints()
+            request:SetPoint("TOPLEFT", form, "TOPLEFT", 12, -128)
+            request:SetWidth(innerWidth)
+
+            local actionStart = formWidth - 12 - 88 - 8 - 98
+            addOrder:ClearAllPoints()
+            addOrder:SetPoint("TOPLEFT", form, "TOPLEFT", actionStart, -166)
+            sendOnline:ClearAllPoints()
+            sendOnline:SetPoint("TOPLEFT", form, "TOPLEFT", actionStart + 96, -166)
+            self.ordersFormStatus:ClearAllPoints()
+            self.ordersFormStatus:SetPoint("BOTTOMLEFT", form, "BOTTOMLEFT", 12, 8)
+            self.ordersFormStatus:SetWidth(innerWidth)
+            if self.ordersFormStatus.SetHeight then self.ordersFormStatus:SetHeight(30) end
+        else
+            buyerLabel:ClearAllPoints()
+            buyerLabel:SetPoint("TOPLEFT", form, "TOPLEFT", 12, -43)
+            buyerLabel:SetWidth(145)
+            buyer:ClearAllPoints()
+            buyer:SetPoint("TOPLEFT", form, "TOPLEFT", 12, -66)
+            buyer:SetWidth(152)
+
+            serviceLabel:ClearAllPoints()
+            serviceLabel:SetPoint("TOPLEFT", form, "TOPLEFT", 178, -43)
+            serviceLabel:SetWidth(145)
+            service:ClearAllPoints()
+            service:SetPoint("TOPLEFT", form, "TOPLEFT", 178, -66)
+            service:SetWidth(154)
+
+            priceLabel:ClearAllPoints()
+            priceLabel:SetPoint("TOPLEFT", form, "TOPLEFT", 346, -43)
+            priceLabel:SetWidth(100)
+            price:ClearAllPoints()
+            price:SetPoint("TOPLEFT", form, "TOPLEFT", 346, -66)
+            price:SetWidth(110)
+
+            requestLabel:ClearAllPoints()
+            requestLabel:SetPoint("TOPLEFT", form, "TOPLEFT", 12, -104)
+            requestLabel:SetWidth(250)
+            request:ClearAllPoints()
+            request:SetPoint("TOPLEFT", form, "TOPLEFT", 12, -128)
+            request:SetWidth(470)
+
+            addOrder:ClearAllPoints()
+            addOrder:SetPoint("TOPLEFT", form, "TOPLEFT", 492, -128)
+            sendOnline:ClearAllPoints()
+            sendOnline:SetPoint("TOPLEFT", form, "TOPLEFT", 586, -128)
+            self.ordersFormStatus:ClearAllPoints()
+            self.ordersFormStatus:SetPoint("BOTTOMLEFT", form, "BOTTOMLEFT", 12, 8)
+            self.ordersFormStatus:SetWidth(650)
+        end
+
+        local filterTop = -(62 + formHeight + 16)
+        local filterRows = LayoutFilterButtons(
+            self.orderFilters, self.orderFilterOptions, page,
+            112, 8, filterTop, 30, function(option) return option.id end
+        )
+        if self.orderCount then
+            self.orderCount:ClearAllPoints()
+            self.orderCount:SetPoint("TOPRIGHT", page, "TOPRIGHT", -30,
+                filterTop - 2 - ((filterRows - 1) * 30))
+            self.orderCount:SetWidth(math.max(150, pageWidth * 0.38))
+        end
+        if self.ordersScroll then
+            local scrollTop = filterTop - 34 - ((filterRows - 1) * 30)
+            self.ordersScroll:ClearAllPoints()
+            self.ordersScroll:SetPoint("TOPLEFT", page, "TOPLEFT", 8, scrollTop)
+            self.ordersScroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -28, 8)
+        end
+
+        local rowWidth = math.max(320, pageWidth - 36)
+        if self.ordersChild then self.ordersChild:SetWidth(rowWidth + 8) end
+        if self.ordersEmptyPanel then
+            local emptyWidth = math.min(560, math.max(300, rowWidth - 16))
+            self.ordersEmptyPanel:SetSize(emptyWidth, 148)
+            self.ordersEmptyPanel:ClearAllPoints()
+            self.ordersEmptyPanel:SetPoint("TOPLEFT", self.ordersChild, "TOPLEFT",
+                math.max(4, (rowWidth - emptyWidth) / 2), -24)
+            self.ordersEmptyTitle:SetWidth(emptyWidth - 36)
+            self.ordersEmptyDetail:SetWidth(emptyWidth - 48)
+            self.ordersEmptyHint:SetWidth(emptyWidth - 40)
+        end
+        for _, row in pairs(self.orderRows or {}) do
+            row:SetWidth(rowWidth)
+            row.buyer:SetWidth(math.min(270, rowWidth - 280))
+            row.detail:SetWidth(math.min(290, rowWidth - 280))
+            row.request:SetWidth(math.min(300, rowWidth - 280))
+            row.price:ClearAllPoints()
+            row.price:SetPoint("TOPLEFT", row, "TOPLEFT", math.min(330, rowWidth - 240), -20)
+        end
+    end
+
+    page:SetScript("OnSizeChanged", function()
+        LayoutOrdersPage()
+        self:RefreshOrdersUI()
+    end)
+    LayoutOrdersPage()
     return page
 end
 
@@ -2597,6 +2803,10 @@ end
 function ns:RefreshOrdersUI()
     if not self.ordersChild then return end
 
+    local pageWidth = self.ordersPage and self.ordersPage:GetWidth() or 700
+    local rowWidth = math.max(320, pageWidth - 36)
+    self.ordersChild:SetWidth(rowWidth + 8)
+
     local orders = self:GetOrders()
     local filter = self.currentOrderFilter or "all"
     local visible = {}
@@ -2647,7 +2857,7 @@ function ns:RefreshOrdersUI()
         local row = self.orderRows[tostring(order.id)]
         if not row then
             row = CreateFrame("Frame", nil, self.ordersChild)
-            row:SetSize(670, 80)
+            row:SetSize(rowWidth, 80)
             Background(row, COLORS.card)
             Outline(row)
 
@@ -2670,6 +2880,13 @@ function ns:RefreshOrdersUI()
 
             self.orderRows[tostring(order.id)] = row
         end
+
+        row:SetWidth(rowWidth)
+        row.buyer:SetWidth(math.min(270, rowWidth - 280))
+        row.detail:SetWidth(math.min(290, rowWidth - 280))
+        row.request:SetWidth(math.min(300, rowWidth - 280))
+        row.price:ClearAllPoints()
+        row.price:SetPoint("TOPLEFT", row, "TOPLEFT", math.min(330, rowWidth - 240), -20)
 
         if order.remote == true and order.role == "buyer" then
             row.buyer:SetText("TO  " .. tostring(order.peerDisplay or order.peer or "Unknown provider"))

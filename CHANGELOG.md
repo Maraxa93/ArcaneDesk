@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.13-alpha
+- Made Overview metric cards wrap into responsive rows when the main window narrows.
+- Resized Provider Profile and Quick Actions panels to stay inside the Overview workspace.
+- Made the Orders form, filters, empty state and order rows adapt to the available width.
+
+
 ## 0.10.12-alpha
 - Made profession slot filters wrap to additional rows when the catalogue becomes narrow.
 - Made rarity filters, including No output, wrap inside the available width in both Professions and Enchanting.
