@@ -114,7 +114,11 @@ function ns:ScanEnchantingRecipes()
         available = false,
         professionFound = false,
         professionOpen = false,
+        complete = false,
         recipes = {},
+        knownRecipes = {},
+        missingRecipes = {},
+        unknownRecipes = {},
         message = "Enchanting scan has not run yet.",
         source = nil,
     }
@@ -123,6 +127,9 @@ function ns:ScanEnchantingRecipes()
     if not api then
         result.message = "C_TradeSkillUI is unavailable in this client."
         self.EnchantingScan = result
+        self.EnchantingRecipes = {}
+        self.KnownEnchantingRecipes = {}
+        self.MissingEnchantingRecipes = {}
         return result
     end
 
@@ -133,8 +140,6 @@ function ns:ScanEnchantingRecipes()
     end
     result.professionFound = skillLineID ~= nil
 
-    -- In Forever, recipe info can be incomplete for a profession that is not
-    -- currently open. Read the live recipe list only after Enchanting is shown.
     local openProfession
     if type(api.GetBaseProfessionInfo) == "function" then
         local openOK, info = pcall(api.GetBaseProfessionInfo)
@@ -145,53 +150,86 @@ function ns:ScanEnchantingRecipes()
 
     if not openProfession then
         result.message = result.professionFound
-            and "Enchanting is learned. Click Open Enchanting, wait for the profession window to load, then click Rescan."
+            and "Enchanting is learned. Click Open Enchanting, wait for its recipe list to load, then click Rescan."
             or "Enchanting was not found among this character's learned professions."
         self.EnchantingScan = result
         self.EnchantingRecipes = {}
+        self.KnownEnchantingRecipes = {}
+        self.MissingEnchantingRecipes = {}
         return result
     end
 
     result.professionOpen = true
     result.available = true
 
+    -- Forever hides unlearned recipes from the profession list by default.
+    -- Enable both visibility flags before reading its filtered recipe list.
+    local canShowUnlearned = type(api.SetShowUnlearned) == "function"
+    local canShowLearned = type(api.SetShowLearned) == "function"
+    if canShowLearned then
+        pcall(api.SetShowLearned, true)
+    end
+    if canShowUnlearned then
+        pcall(api.SetShowUnlearned, true)
+    end
+
+    -- Clear optional list filters if this build exposes them. These are guarded
+    -- because the functions are not documented in every Forever API snapshot.
+    if type(api.ClearRecipeCategoryFilter) == "function" then
+        pcall(api.ClearRecipeCategoryFilter)
+    end
+    if type(api.ClearRecipeSourceTypeFilter) == "function" then
+        pcall(api.ClearRecipeSourceTypeFilter)
+    end
+    if type(api.SetOnlyShowAvailableForOrders) == "function" then
+        pcall(api.SetOnlyShowAvailableForOrders, false)
+    end
+
     local recipeIDs
     local recipeSource
 
-    -- GetAllRecipeIDs is present in the Forever client and returns the open
-    -- profession's recipe IDs. Keep guarded fallbacks for client variations.
-    if type(api.GetAllRecipeIDs) == "function" then
+    -- GetFilteredRecipeIDs is what the Forever profession UI uses. With
+    -- SetShowUnlearned(true), it can return both learned and missing recipes.
+    if type(api.GetFilteredRecipeIDs) == "function" then
+        local listOK, ids = pcall(api.GetFilteredRecipeIDs)
+        if listOK and type(ids) == "table" then
+            recipeIDs = ids
+            recipeSource = "GetFilteredRecipeIDs"
+            result.complete = canShowUnlearned
+        end
+    end
+
+    -- Some client builds expose GetAllRecipeIDs instead. This can be a complete
+    -- list as well; we still verify each recipe's learned flag individually.
+    if (type(recipeIDs) ~= "table" or #recipeIDs == 0)
+        and type(api.GetAllRecipeIDs) == "function" then
         local listOK, ids = pcall(api.GetAllRecipeIDs)
         if listOK and type(ids) == "table" then
             recipeIDs = ids
             recipeSource = "GetAllRecipeIDs"
+            result.complete = true
         end
     end
 
-    if (type(recipeIDs) ~= "table" or #recipeIDs == 0)
-        and type(api.GetFilteredRecipeIDs) == "function" then
-        local listOK, ids = pcall(api.GetFilteredRecipeIDs)
-        if listOK and type(ids) == "table" and #ids > 0 then
-            recipeIDs = ids
-            recipeSource = "GetFilteredRecipeIDs"
-        end
-    end
-
+    -- Last-resort fallback: profession spells are known spells only. Never
+    -- label absent recipes as missing if the API gave us only this known list.
     if (type(recipeIDs) ~= "table" or #recipeIDs == 0)
         and type(api.GetProfessionSpells) == "function" then
         local currentProfessionID = tonumber(openProfession.professionID) or professionID or 333
-        local currentSkillLineID = skillLineID
-        local listOK, ids = pcall(api.GetProfessionSpells, currentProfessionID, currentSkillLineID)
+        local listOK, ids = pcall(api.GetProfessionSpells, currentProfessionID, skillLineID)
         if listOK and type(ids) == "table" then
             recipeIDs = ids
-            recipeSource = "GetProfessionSpells"
+            recipeSource = "GetProfessionSpells (known only)"
+            result.complete = false
         end
     end
 
     if type(recipeIDs) ~= "table" or #recipeIDs == 0 then
-        result.message = "Enchanting is open, but Forever has not returned a recipe list yet. Wait a moment and press Rescan."
+        result.message = "Enchanting is open, but this client has not returned a recipe list. Wait for the profession list to load, then press Rescan."
         self.EnchantingScan = result
         self.EnchantingRecipes = {}
+        self.KnownEnchantingRecipes = {}
+        self.MissingEnchantingRecipes = {}
         return result
     end
 
@@ -205,47 +243,71 @@ function ns:ScanEnchantingRecipes()
             infoOK, recipeInfo = pcall(api.GetRecipeInfo, recipeSpellID)
         end
 
-        if infoOK and type(recipeInfo) == "table" then
-            local learned = recipeInfo.learned
-            local isEnchant = recipeInfo.isEnchantingRecipe == true
-                or IsEnchantingProfession(openProfession)
+        if infoOK and type(recipeInfo) == "table"
+            and recipeInfo.isDummyRecipe ~= true
+            and recipeInfo.isEnchantingRecipe ~= false then
+            local recipeID = tonumber(recipeInfo.recipeID) or tonumber(recipeSpellID)
+            local key = tostring(recipeID)
 
-            if isEnchant and learned ~= false and recipeInfo.isDummyRecipe ~= true then
-                local recipeID = tonumber(recipeInfo.recipeID) or tonumber(recipeSpellID)
-                local key = tostring(recipeID)
-                if not seen[key] then
-                    seen[key] = true
-                    local recipeName = tostring(recipeInfo.name or "")
-                    if recipeName == "" and type(getSpellName) == "function" then
-                        local nameOK, spellName = pcall(getSpellName, recipeSpellID)
-                        if nameOK then recipeName = tostring(spellName or "") end
-                    end
-                    if recipeName == "" then recipeName = "Enchant recipe " .. key end
+            if not seen[key] then
+                seen[key] = true
+                local recipeName = tostring(recipeInfo.name or "")
+                if recipeName == "" and type(getSpellName) == "function" then
+                    local nameOK, spellName = pcall(getSpellName, recipeSpellID)
+                    if nameOK then recipeName = tostring(spellName or "") end
+                end
+                if recipeName == "" then recipeName = "Enchant recipe " .. key end
 
-                    table.insert(result.recipes, {
-                        key = key,
-                        recipeID = recipeID,
-                        spellID = tonumber(recipeSpellID),
-                        skillLineID = skillLineID,
-                        name = recipeName,
-                    })
+                local recipe = {
+                    key = key,
+                    recipeID = recipeID,
+                    spellID = tonumber(recipeSpellID),
+                    skillLineID = skillLineID,
+                    name = recipeName,
+                    learned = recipeInfo.learned,
+                    disabled = recipeInfo.disabled == true,
+                    sourceType = recipeInfo.sourceType,
+                }
+
+                table.insert(result.recipes, recipe)
+                if recipe.learned == true then
+                    table.insert(result.knownRecipes, recipe)
+                elseif recipe.learned == false then
+                    table.insert(result.missingRecipes, recipe)
+                else
+                    table.insert(result.unknownRecipes, recipe)
                 end
             end
         end
     end
 
-    table.sort(result.recipes, function(a, b)
+    local sortByName = function(a, b)
         return Lower(a.name) < Lower(b.name)
-    end)
+    end
+    table.sort(result.recipes, sortByName)
+    table.sort(result.knownRecipes, sortByName)
+    table.sort(result.missingRecipes, sortByName)
+    table.sort(result.unknownRecipes, sortByName)
 
-    if #result.recipes > 0 then
-        result.message = string.format("%d learned Enchanting recipe(s) detected via %s.", #result.recipes, recipeSource)
+    if result.complete then
+        result.message = string.format(
+            "%d known · %d missing Enchanting recipes detected.",
+            #result.knownRecipes,
+            #result.missingRecipes
+        )
+    elseif #result.knownRecipes > 0 then
+        result.message = string.format(
+            "%d known recipes detected. This client did not expose a complete unlearned-recipe list, so Missing is not conclusive.",
+            #result.knownRecipes
+        )
     else
-        result.message = "Enchanting opened, but no learned recipe records were returned. Confirm the profession window has finished loading, then press Rescan."
+        result.message = "Enchanting list loaded, but recipe learned-state data was unavailable."
     end
 
     self.EnchantingScan = result
     self.EnchantingRecipes = result.recipes
+    self.KnownEnchantingRecipes = result.knownRecipes
+    self.MissingEnchantingRecipes = result.missingRecipes
     return result
 end
 
