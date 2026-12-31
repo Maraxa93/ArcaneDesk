@@ -341,6 +341,7 @@ end
 
 function ns:ClearDiscoveredProviders()
     self.discoveredProviders = {}
+    self.pendingProviderDiscovery = {}
     self.discoveryStatus = "Provider list cleared."
     if self.RefreshProviderDiscoveryUI then self:RefreshProviderDiscoveryUI() end
 end
