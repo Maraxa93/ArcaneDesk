@@ -1384,7 +1384,7 @@ function ns:CreateProviderPage(parent)
         x = x + option.width + 6
     end
 
-    Label(editor, "Your profile is shared when a group or guild scan reaches this character.",
+    Label(editor, "Your profile is shared when a group, guild or direct scan reaches this character.",
         "GameFontHighlightSmall", "BOTTOMLEFT", editor, "BOTTOMLEFT", 16, 18, 290)
 
     local preview = CreatePanel(page, 350, 420, 354, -66, COLORS.panel)
@@ -1541,14 +1541,14 @@ function ns:RefreshProviderDiscoveryUI()
     end
 
     local visible = {}
-    local rowHeight = 104
+    local rowHeight = 112
     for index, provider in ipairs(providers) do
         local key = tostring(provider.key)
         visible[key] = true
         local row = self.discoveryRows[key]
         if not row then
             row = CreateFrame("Frame", nil, self.discoveryChild)
-            row:SetSize(670, 96)
+            row:SetSize(670, 104)
             Background(row, COLORS.card)
             Outline(row)
 
@@ -1572,7 +1572,10 @@ function ns:RefreshProviderDiscoveryUI()
         end
 
         row.name:SetText(tostring(provider.displayName or provider.player or "Unknown provider"))
-        row.character:SetText("CHARACTER  ·  " .. tostring(provider.player or key))
+        local elapsed = math.max(0, math.floor((GetTime and GetTime() or 0) - (tonumber(provider.lastSeen) or 0)))
+        local seenText = elapsed < 60 and (tostring(elapsed) .. "s ago")
+            or (tostring(math.floor(elapsed / 60)) .. "m ago")
+        row.character:SetText("CHARACTER  ·  " .. tostring(provider.player or key) .. "  ·  LAST SEEN " .. seenText)
         row.note:SetText(provider.note ~= "" and provider.note or "No provider note.")
         row.professions:SetText("PROFESSIONS  ·  "
             .. (provider.professions ~= "" and tostring(provider.professions) or "Not listed"))
