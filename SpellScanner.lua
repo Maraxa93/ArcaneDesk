@@ -898,6 +898,23 @@ function ns:OpenProfession(skillLineID, professionID, professionKey)
         return false, "The game did not open this profession."
     end
 
+    -- Expose the full recipe list for this profession, not just the last UI filter.
+    if type(api.SetShowLearned) == "function" then
+        pcall(api.SetShowLearned, true)
+    end
+    if type(api.SetShowUnlearned) == "function" then
+        pcall(api.SetShowUnlearned, true)
+    end
+    if type(api.ClearRecipeCategoryFilter) == "function" then
+        pcall(api.ClearRecipeCategoryFilter)
+    end
+    if type(api.ClearRecipeSourceTypeFilter) == "function" then
+        pcall(api.ClearRecipeSourceTypeFilter)
+    end
+    if type(api.SetOnlyShowAvailableForOrders) == "function" then
+        pcall(api.SetOnlyShowAvailableForOrders, false)
+    end
+
     self.ActiveProfessionKey = tostring(professionKey or openID)
     self.ActiveProfessionSkillLineID = tonumber(skillLineID)
     self.ActiveProfessionID = openID
@@ -916,7 +933,7 @@ function ns:OpenProfession(skillLineID, professionID, professionKey)
     end
 
     if C_Timer and type(C_Timer.After) == "function" then
-        C_Timer.After(0.6, RefreshProfessionData)
+        C_Timer.After(0.9, RefreshProfessionData)
     else
         RefreshProfessionData()
     end
