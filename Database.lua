@@ -193,6 +193,10 @@ function ns:SetProfessionRecipeOfferEnabled(professionKey, recipeKey, enabled)
     local config = self:GetProfessionRecipeOffer(professionKey, recipeKey)
     if not config then return end
     config.enabled = enabled == true
+    if enabled then
+        local professionService = self:GetProfessionServiceConfig(professionKey)
+        if professionService then professionService.enabled = true end
+    end
     self:RefreshUI()
 end
 
