@@ -61,6 +61,90 @@ function ns:InitializeDatabase()
 
     EnsureTable(profile, "enchantingOffers")
     EnsureTable(profile, "settings")
+    EnsureTable(profile, "orders")
+end
+
+function ns:GetOrders()
+    local profile = self:GetProfile()
+    if type(profile.orders) ~= "table" then
+        profile.orders = {}
+    end
+    return profile.orders
+end
+
+function ns:CreateLocalOrder(buyer, service, request, price)
+    local function Clean(value, limit)
+        if type(value) ~= "string" then return "" end
+        value = value:match("^%s*(.-)%s*$") or ""
+        if #value > limit then value = value:sub(1, limit) end
+        return value
+    end
+
+    buyer = Clean(buyer, 48)
+    service = Clean(service, 64)
+    request = Clean(request, 120)
+    price = Clean(price, 24)
+
+    if buyer == "" then return false, "Enter the customer's character name." end
+    if service == "" then return false, "Enter the requested service." end
+    if request == "" then return false, "Enter the order details." end
+
+    local orders = self:GetOrders()
+    if #orders >= 100 then
+        return false, "The local order history is full. Remove older entries first."
+    end
+
+    local now = type(time) == "function" and time() or math.floor(GetTime and GetTime() or 0)
+    local id = tostring(now) .. "-" .. tostring(math.random(1000, 9999))
+    local used = true
+    while used do
+        used = false
+        for _, order in ipairs(orders) do
+            if tostring(order.id) == id then
+                used = true
+                id = id .. tostring(math.random(10, 99))
+                break
+            end
+        end
+    end
+
+    table.insert(orders, {
+        id = id,
+        buyer = buyer,
+        service = service,
+        request = request,
+        price = price,
+        status = "pending",
+        createdAt = now,
+        source = "local",
+    })
+
+    if self.RefreshUI then self:RefreshUI() end
+    return true, id
+end
+
+function ns:SetOrderStatus(orderID, status)
+    local allowed = {
+        pending = { accepted = true, declined = true, cancelled = true },
+        accepted = { completed = true, cancelled = true },
+    }
+    if status ~= "accepted" and status ~= "declined"
+        and status ~= "completed" and status ~= "cancelled" then
+        return false
+    end
+
+    for _, order in ipairs(self:GetOrders()) do
+        if tostring(order.id) == tostring(orderID) then
+            if not (allowed[order.status] and allowed[order.status][status]) then
+                return false
+            end
+            order.status = status
+            order.updatedAt = type(time) == "function" and time() or order.createdAt
+            if self.RefreshUI then self:RefreshUI() end
+            return true
+        end
+    end
+    return false
 end
 
 function ns:GetProfile()
