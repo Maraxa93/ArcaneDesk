@@ -240,9 +240,33 @@ function ns:CreateMainFrame()
     frame:SetMovable(true)
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
     frame:SetClampedToScreen(true)
+
+    -- Forever uses the modern Retail UI engine. Avoid stopping movement
+    -- during combat lockdown; the event resets our drag state if combat starts.
+    local moving = false
+    frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+    frame:SetScript("OnEvent", function(self, event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            moving = false
+        end
+    end)
+    frame:SetScript("OnDragStart", function(self)
+        if InCombatLockdown and InCombatLockdown() then
+            return
+        end
+        moving = true
+        self:StartMoving()
+    end)
+    frame:SetScript("OnDragStop", function(self)
+        if not moving then
+            return
+        end
+        moving = false
+        if not (InCombatLockdown and InCombatLockdown()) then
+            self:StopMovingOrSizing()
+        end
+    end)
 
     local title = Label(frame, "Mage Services", "GameFontHighlight", "TOP", frame, "TOP", 0, -8)
     title:SetWidth(260)
@@ -269,10 +293,11 @@ function ns:CreateMainFrame()
     for index, tab in ipairs(tabs) do
         local button = Button(frame, tab.label, tabWidth, 26)
         button:SetPoint("TOPLEFT", frame, "TOPLEFT", 18 + ((index - 1) * (tabWidth + 7)), -68)
+        local tabID = tab.id
         button:SetScript("OnClick", function()
-            self:ShowTab(tab.id)
+            self:ShowTab(tabID)
         end)
-        self.tabs[tab.id] = button
+        self.tabs[tabID] = button
     end
 
     self.pages.services = self:CreateServicesPage(content)
