@@ -4,6 +4,7 @@ _G.MageServices = ns
 
 local PREFIX = "MAGESVC"
 local TIMEOUT_SECONDS = 15
+local CHANNEL_TEST_NAME = "MageServicesTest"
 
 ns.Protocol = {
     prefix = PREFIX,
@@ -78,6 +79,13 @@ end
 
 local function SendWhisper(target, message)
     return SendAddonMessage("WHISPER", target, message)
+end
+
+local function GetChannelTestID()
+    if type(GetChannelName) ~= "function" then return nil end
+    local channelID = tonumber(GetChannelName(CHANNEL_TEST_NAME))
+    if channelID and channelID > 0 then return channelID end
+    return nil
 end
 
 local function SafeField(value, limit)
@@ -309,6 +317,39 @@ function ns:InitializeCommunication()
         if senderName == "" then return end
         local localName = NormalizePlayerName(type(UnitName) == "function" and UnitName("player") or "")
         if senderName == localName then return end
+
+        -- Custom-channel discovery diagnostic. Keep this isolated from the
+        -- production whisper/group/guild protocol until the Forever channel
+        -- transport has been verified on live clients.
+        if channel == "CHANNEL" then
+            local queryToken = message:match("^C|Q|([%w%-]+)$")
+            if queryToken then
+                local channelID = GetChannelTestID()
+                if channelID then
+                    local sent, reason = SendAddonMessage("CHANNEL", channelID, "C|P|" .. queryToken)
+                    if sent then
+                        Print("Custom-channel test ping received from " .. sender .. "; reply sent.")
+                    else
+                        Print("Could not reply through the custom channel: " .. tostring(reason))
+                    end
+                else
+                    Print("Received a custom-channel test ping, but the test channel is no longer joined.")
+                end
+                return
+            end
+
+            local responseToken = message:match("^C|P|([%w%-]+)$")
+            if responseToken then
+                local pending = ns.pendingChannelTests and ns.pendingChannelTests[responseToken]
+                if pending and not pending.replies[senderName] then
+                    pending.replies[senderName] = sender
+                    pending.responseCount = (pending.responseCount or 0) + 1
+                    Print("|cff55dd88CHANNEL TEST SUCCESS:|r reply received from " .. sender .. ".")
+                end
+                return
+            end
+            return
+        end
 
         local command, token = message:match("^([PA])|([%w%-]+)$")
         if command == "P" then
@@ -640,5 +681,86 @@ function ns:TestCommunication(target)
                 Print("|cffffbb55No reply received from " .. target .. ".|r Check that they have Mage Services enabled and are online.")
             end
         end)
+    end
+end
+
+function ns:TestChannelCommunication()
+    if not self.Protocol or not self.Protocol.enabled then
+        Print("Communication is not initialized. Try /reload and repeat the command.")
+        return
+    end
+    if type(GetChannelName) ~= "function" then
+        Print("This client does not expose GetChannelName; custom-channel testing is unavailable.")
+        return
+    end
+
+    local channelID = GetChannelTestID()
+    if not channelID then
+        local join = type(JoinTemporaryChannel) == "function" and JoinTemporaryChannel
+            or (type(JoinChannelByName) == "function" and JoinChannelByName or nil)
+        if not join then
+            Print("This client does not expose a supported custom-channel join function.")
+            return
+        end
+
+        local joined, joinType, joinName = pcall(join, CHANNEL_TEST_NAME)
+        if not joined then
+            Print("Could not join " .. CHANNEL_TEST_NAME .. ": " .. tostring(joinType))
+            return
+        end
+        Print("Joining temporary test channel " .. CHANNEL_TEST_NAME .. "...")
+    end
+
+    self.pendingChannelTests = self.pendingChannelTests or {}
+    local attempts = 0
+
+    local function SendProbe()
+        attempts = attempts + 1
+        local currentChannelID = GetChannelTestID()
+        if not currentChannelID then
+            if attempts < 6 and C_Timer and type(C_Timer.After) == "function" then
+                C_Timer.After(1, SendProbe)
+            else
+                Print("Could not confirm membership in " .. CHANNEL_TEST_NAME .. ". Check whether custom channels are available on this client.")
+            end
+            return
+        end
+
+        local token = NewDiscoveryToken()
+        self.pendingChannelTests[token] = {
+            replies = {},
+            responseCount = 0,
+            startedAt = GetTime and GetTime() or 0,
+        }
+
+        local sent, reason = SendAddonMessage("CHANNEL", currentChannelID, "C|Q|" .. token)
+        if not sent then
+            self.pendingChannelTests[token] = nil
+            Print("Custom-channel send failed: " .. tostring(reason))
+            return
+        end
+
+        Print("Custom-channel test broadcast sent. Other Mage Services users in the same channel will reply automatically.")
+        if C_Timer and type(C_Timer.After) == "function" then
+            C_Timer.After(TIMEOUT_SECONDS, function()
+                local pending = ns.pendingChannelTests and ns.pendingChannelTests[token]
+                if not pending then return end
+                ns.pendingChannelTests[token] = nil
+                if (pending.responseCount or 0) > 0 then
+                    Print("|cff55dd88CUSTOM CHANNEL WORKS:|r received " .. tostring(pending.responseCount)
+                        .. " reply/replies from other Mage Services client(s).")
+                else
+                    Print("|cffffbb55No custom-channel replies received.|r The send call was accepted, but delivery to another client was not confirmed.")
+                end
+            end)
+        end
+    end
+
+    if channelID then
+        SendProbe()
+    elseif C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(2, SendProbe)
+    else
+        SendProbe()
     end
 end
