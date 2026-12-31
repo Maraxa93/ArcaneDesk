@@ -16,17 +16,10 @@ function ns:InitializeDatabase()
     local oldProviderEnabled = profile.enabled == true
 
     local provider = EnsureTable(profile, "provider")
-    if type(provider.enabled) ~= "boolean" then
-        provider.enabled = oldProviderEnabled
-    end
-    if type(provider.displayName) ~= "string" then
-        provider.displayName = ""
-    end
-    if type(provider.note) ~= "string" then
-        provider.note = ""
-    end
+    if type(provider.enabled) ~= "boolean" then provider.enabled = oldProviderEnabled end
+    if type(provider.displayName) ~= "string" then provider.displayName = "" end
+    if type(provider.note) ~= "string" then provider.note = "" end
 
-    -- Service IDs are stable keys shared by the UI and each service module.
     local oldServices = EnsureTable(profile, "services")
     local services = {}
     for _, serviceId in ipairs(self.ServiceOrder or {}) do
@@ -44,6 +37,27 @@ function ns:InitializeDatabase()
         end
     end
     profile.services = services
+
+    -- Preserve user selections and prices as new catalog entries are added.
+    local oldCatalog = EnsureTable(profile, "catalog")
+    local catalog = {}
+    for category, definitions in pairs(self.Catalogs or {}) do
+        local oldCategory = type(oldCatalog[category]) == "table" and oldCatalog[category] or {}
+        local categorySettings = {}
+        for _, item in ipairs(definitions) do
+            local oldItem = oldCategory[item.key]
+            if type(oldItem) == "table" then
+                categorySettings[item.key] = {
+                    enabled = oldItem.enabled == true,
+                    price = type(oldItem.price) == "string" and oldItem.price or "",
+                }
+            else
+                categorySettings[item.key] = { enabled = false, price = "" }
+            end
+        end
+        catalog[category] = categorySettings
+    end
+    profile.catalog = catalog
 
     EnsureTable(profile, "settings")
 end
@@ -81,6 +95,23 @@ end
 
 function ns:SetServicePrice(serviceId, price)
     local config = self:GetProfile().services[serviceId]
+    if not config then return end
+    if type(price) ~= "string" then price = "" end
+    config.price = price:match("^%s*(.-)%s*$") or ""
+    self:RefreshUI()
+end
+
+function ns:SetCatalogItemEnabled(category, itemKey, enabled)
+    local group = self:GetProfile().catalog[category]
+    local config = group and group[itemKey]
+    if not config then return end
+    config.enabled = enabled == true
+    self:RefreshUI()
+end
+
+function ns:SetCatalogItemPrice(category, itemKey, price)
+    local group = self:GetProfile().catalog[category]
+    local config = group and group[itemKey]
     if not config then return end
     if type(price) ~= "string" then price = "" end
     config.price = price:match("^%s*(.-)%s*$") or ""
