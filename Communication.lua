@@ -525,6 +525,9 @@ function ns:InitializeCommunication()
             SendWhisper(senderName, "O|R|" .. orderRemoteID .. "|received")
             if inserted then
                 Print("|cffd9b46aNew online order:|r " .. service .. " from " .. sender .. ".")
+                if ns.ShowIncomingOrderNotification then
+                    ns:ShowIncomingOrderNotification(order)
+                end
             else
                 Print("Duplicate online order received from " .. sender .. "; existing entry retained.")
             end

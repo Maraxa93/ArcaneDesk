@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.17-alpha
+- Added an on-screen notification for newly received online orders, with customer, service, request and price details.
+- Added Accept and Decline actions, a dismiss control and automatic timeout after 12 seconds.
+- Queued multiple incoming order notifications and prevented duplicate deliveries from displaying duplicate pop-ups.
+- Added a communication regression test for exactly-once notification triggering.
+
 ## 0.10.16-alpha
 - Recover outgoing online orders left in the transient Sending state after a client reload by marking delivery as unconfirmed.
 - Ignore online-order acknowledgements with unsupported status values.

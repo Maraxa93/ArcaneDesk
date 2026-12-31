@@ -337,10 +337,21 @@ test("incoming online orders are acknowledged and duplicate deliveries are idemp
     profile.provider.enabled = true
 
     messages = {}
+    local notifications = 0
+    local notifiedOrder
+    ns.ShowIncomingOrderNotification = function(_, newOrder)
+        notifications = notifications + 1
+        notifiedOrder = newOrder
+    end
+
     local packet = "O|N|incoming-1|Portals|Darnassus|Quote"
     dispatch(packet, "Customer-Realm")
     assertEqual(#ns:GetOrders(), 1)
     local order = findOrder("incoming-1", "provider")
+    assertEqual(notifications, 1,
+        "a newly inserted online order should trigger one notification")
+    assertEqual(notifiedOrder, order,
+        "the notification should receive the stored order record")
     assertTrue(order)
     assertEqual(order.peer, "customer")
     assertEqual(order.service, "Portals")
@@ -349,6 +360,8 @@ test("incoming online orders are acknowledged and duplicate deliveries are idemp
     dispatch(packet, "Customer-AnotherRealm")
     assertEqual(#ns:GetOrders(), 1,
         "repeated delivery should not create a second provider order")
+    assertEqual(notifications, 1,
+        "a duplicate delivery must not display another notification")
     assertEqual(order.request, "Darnassus")
     assertEqual(messages[#messages].message, "O|R|incoming-1|received")
 

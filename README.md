@@ -4,7 +4,7 @@
 
 A modular, community-driven service marketplace addon for **World of Warcraft: Forever**. Mage Services lets players publish profession and crafting offers, discover other providers, and manage service requests without leaving the game.
 
-<sub>Current development version: **0.10.16-alpha** · WoW Forever interface **16001** · Lua **5.1**</sub>
+<sub>Current development version: **0.10.17-alpha** · WoW Forever interface **16001** · Lua **5.1**</sub>
 
 ## Features
 
@@ -27,6 +27,7 @@ Discovery works through communication routes available to the player. It is not 
 - Create local orders for requests handled in person.
 - Send online service requests directly to a discovered provider.
 - Receive incoming online orders in the provider's Orders inbox.
+- Show an on-screen notification for each new online order, with **Accept** and **Decline** actions and automatic dismissal after 12 seconds.
 - Synchronize **Accept**, **Decline**, **Complete**, and **Cancel** status changes between both players.
 - Review pending, active, and completed or declined order history.
 - Online order messages use direct addon-message whispers; both players need Mage Services installed and must be online.
