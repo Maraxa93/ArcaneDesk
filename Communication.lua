@@ -242,6 +242,7 @@ function ns:SendOnlineOrder(target, service, request, price)
     local ok, order, inserted = self:AddRemoteOrder({
         remoteID = remoteID,
         peer = NormalizePlayerName(target),
+        peerTarget = target,
         peerDisplay = target,
         role = "buyer",
         buyer = type(UnitName) == "function" and UnitName("player") or "Customer",
@@ -380,6 +381,7 @@ function ns:InitializeCommunication()
             local added, order, inserted = ns:AddRemoteOrder({
                 remoteID = orderRemoteID,
                 peer = senderName,
+                peerTarget = sender,
                 peerDisplay = sender,
                 role = "provider",
                 buyer = sender,
@@ -488,16 +490,18 @@ function ns:InitializeCommunication()
             if not provider.heartbeatPending
                 and now - (tonumber(provider.lastHeartbeatPing) or 0) >= 20 then
                 local heartbeatToken = NewDiscoveryToken()
-                local sent = SendWhisper(provider.player, "H|Q|" .. heartbeatToken)
+                local sent, sendReason = SendWhisper(provider.player, "H|Q|" .. heartbeatToken)
                 provider.lastHeartbeatPing = now
                 if sent then
                     provider.heartbeatPending = { token = heartbeatToken, sentAt = now }
-                elseif now - (tonumber(provider.lastSeen) or 0) > 10 then
+                elseif sendReason == "Target is offline" then
                     if provider.status ~= "offline" then
                         provider.status = "offline"
                         provider.heartbeatState = "unreachable"
                         changed = true
                     end
+                else
+                    provider.heartbeatState = "retrying"
                 end
             end
         end
