@@ -378,15 +378,24 @@ end
 function ns:CreateCatalogPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
-    Label(page, "Service item catalogue", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Choose the exact items and destinations you want to advertise.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 500)
 
-    self.catalogScanStatus = Label(page, "Spellbook scan pending...", "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 8, -50, 500)
+    Label(page, "Service item catalogue", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
+    Label(page, "Browse your conjured items and portal destinations. Manage each offer independently.",
+        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 570)
+
+    self.catalogScanStatus = Label(page, "Spellbook scan pending...", "GameFontNormalSmall",
+        "TOPLEFT", page, "TOPLEFT", 8, -55, 500)
+
     local rescan = Button(page, "Rescan", 78, 22)
-    rescan:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -44)
+    rescan:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -48)
     rescan:SetScript("OnClick", function()
         if ns.ScanSpellbook then ns:ScanSpellbook() end
     end)
+
+    local scroll, child = CreateScrollArea(page, -110, -28)
+    self.catalogScroll = scroll
+    self.catalogChild = child
+    child:SetWidth(700)
 
     self.catalogRows = {}
     local categories = {
@@ -395,9 +404,10 @@ function ns:CreateCatalogPage(parent)
         { id = "portals", label = "Portals" },
     }
     self.catalogCategoryButtons = {}
+
     for index, category in ipairs(categories) do
-        local button = Button(page, category.label, 112, 24)
-        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 120), -70)
+        local button = Button(page, category.label, 116, 26)
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 124), -76)
         local categoryID = category.id
         button:SetScript("OnClick", function()
             self:ShowCatalogCategory(categoryID)
@@ -406,29 +416,34 @@ function ns:CreateCatalogPage(parent)
 
         local definitions = self.Catalogs[categoryID] or {}
         self.catalogRows[categoryID] = {}
+
         for rowIndex, item in ipairs(definitions) do
-            local row = CreateFrame("Frame", nil, page)
-            row:SetSize(640, 39)
-            row:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -103 - ((rowIndex - 1) * 39))
+            local row = CreateFrame("Frame", nil, self.catalogChild)
+            row:SetSize(640, 68)
+            row:SetPoint("TOPLEFT", self.catalogChild, "TOPLEFT", 4, -4 - ((rowIndex - 1) * 74))
+            Background(row, COLORS.card)
 
             local icon = row:CreateTexture(nil, "ARTWORK")
-            icon:SetSize(34, 34)
-            icon:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -2)
+            icon:SetSize(42, 42)
+            icon:SetPoint("LEFT", row, "LEFT", 10, 0)
             SetSpellIcon(icon, item.iconSpellID)
 
-            local name = Label(row, item.name, "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 42, -3, 178)
-            local detail = Label(row, item.detail, "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 42, -21, 180)
-            local detected = Label(row, "Unknown", "GameFontNormalSmall", "TOPRIGHT", row, "TOPRIGHT", -8, -5, 90)
+            local name = Label(row, item.name, "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 62, -12, 174)
+            local detail = Label(row, item.detail, "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 62, -34, 174)
+            if detail.SetMaxLines then detail:SetMaxLines(2) end
 
-            local offer = Button(row, "Hidden", 78, 22)
-            offer:SetPoint("TOPLEFT", row, "TOPLEFT", 225, -8)
+            local detected = Label(row, "Unknown", "GameFontNormalSmall",
+                "TOPRIGHT", row, "TOPRIGHT", -8, -9, 94)
 
-            local price = EditBox(row, 125, 48)
+            local offer = Button(row, "Hidden", 76, 23)
+            offer:SetPoint("TOPLEFT", row, "TOPLEFT", 250, -23)
+
+            local price = EditBox(row, 120, 48)
             price:SetJustifyH("CENTER")
-            price:SetPoint("TOPLEFT", row, "TOPLEFT", 315, -7)
+            price:SetPoint("TOPLEFT", row, "TOPLEFT", 336, -22)
 
-            local save = Button(row, "Save", 62, 22)
-            save:SetPoint("TOPLEFT", row, "TOPLEFT", 455, -8)
+            local save = Button(row, "Save", 62, 23)
+            save:SetPoint("TOPLEFT", row, "TOPLEFT", 466, -23)
 
             local itemKey = item.key
             offer:SetScript("OnClick", function()
@@ -449,7 +464,8 @@ function ns:CreateCatalogPage(parent)
 
             self.catalogRows[categoryID][itemKey] = {
                 row = row, icon = icon, iconSpellID = item.iconSpellID,
-                name = name, detail = detail, detected = detected, offer = offer, price = price,
+                name = name, detail = detail, detected = detected,
+                offer = offer, price = price,
             }
         end
     end
@@ -457,17 +473,22 @@ function ns:CreateCatalogPage(parent)
     self:ShowCatalogCategory("food")
     return page
 end
-
 function ns:ShowCatalogCategory(categoryID)
     self.currentCatalogCategory = categoryID
+
+    local definitions = self.Catalogs and self.Catalogs[categoryID] or {}
     for category, rows in pairs(self.catalogRows or {}) do
         for _, widgets in pairs(rows) do
             if category == categoryID then widgets.row:Show() else widgets.row:Hide() end
         end
     end
+
+    if self.catalogChild then
+        self.catalogChild:SetHeight(math.max(48, (#definitions * 74) + 8))
+        self.catalogScroll:SetVerticalScroll(0)
+    end
     self:RefreshCatalogUI()
 end
-
 function ns:RefreshCatalogUI()
     local profile = self:GetProfile()
     local scan = self.SpellScan
@@ -493,30 +514,38 @@ function ns:RefreshCatalogUI()
 
                 if not scan or not scan.available then
                     widgets.detected:SetText("Unknown")
+                    widgets.detected:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
                 elseif scan.knownCatalog[category] and scan.knownCatalog[category][key] then
-                    widgets.detected:SetText("Learned")
+                    widgets.detected:SetText("LEARNED")
+                    widgets.detected:SetTextColor(COLORS.green[1], COLORS.green[2], COLORS.green[3])
                 elseif (category == "food" and (scan.counts.food or 0) > 0)
                     or (category == "water" and (scan.counts.water or 0) > 0) then
-                    widgets.detected:SetText("Rank unclear")
+                    widgets.detected:SetText("RANK UNCLEAR")
+                    widgets.detected:SetTextColor(0.88, 0.7, 0.42)
                 else
-                    widgets.detected:SetText("Not learned")
+                    widgets.detected:SetText("NOT LEARNED")
+                    widgets.detected:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
                 end
             end
         end
     end
 
     for category, button in pairs(self.catalogCategoryButtons or {}) do
-        button:SetText(category == self.currentCatalogCategory and ("[" .. category:upper() .. "]") or category:upper())
+        button:SetText(category == "food" and "Food" or category == "water" and "Water" or "Portals")
+        button:SetActive(category == self.currentCatalogCategory, true)
     end
 end
-
 function ns:CreateSpellbookPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
-    Label(page, "Spellbook detection", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Mage service spells found in your character's current spellbook.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 480)
 
-    self.spellbookStatus = Label(page, "Waiting for spellbook scan...", "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 8, -56, 500)
+    Label(page, "Spellbook detection", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
+    Label(page, "Mage service spells found in your character's current spellbook.",
+        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 500)
+
+    self.spellbookStatus = Label(page, "Waiting for spellbook scan...", "GameFontNormalSmall",
+        "TOPLEFT", page, "TOPLEFT", 8, -56, 500)
+
     local rescan = Button(page, "Rescan spellbook", 130, 24)
     rescan:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -48)
     rescan:SetScript("OnClick", function()
@@ -527,10 +556,10 @@ function ns:CreateSpellbookPage(parent)
     self.spellbookScroll = scroll
     self.spellbookChild = child
     self.spellbookRows = {}
-    self.spellbookEmpty = Label(child, "No matching Mage service spells detected yet.", "GameFontHighlight", "TOPLEFT", child, "TOPLEFT", 4, -4, 560)
+    self.spellbookEmpty = Label(child, "No matching Mage service spells detected yet.",
+        "GameFontHighlight", "TOPLEFT", child, "TOPLEFT", 8, -12, 560)
     return page
 end
-
 function ns:RefreshSpellbookUI()
     local scan = self.SpellScan
     if not self.spellbookStatus then return end
@@ -548,29 +577,52 @@ function ns:RefreshSpellbookUI()
         self.spellbookEmpty:Hide()
     end
 
+    local rowHeight = 66
     for index, spell in ipairs(spells) do
         local row = self.spellbookRows[index]
         if not row then
             row = CreateFrame("Frame", nil, self.spellbookChild)
-            row:SetSize(590, 27)
-            row.name = Label(row, "", "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 2, -4, 470)
-            row.category = Label(row, "", "GameFontHighlightSmall", "TOPRIGHT", row, "TOPRIGHT", -8, -4, 105)
+            row:SetSize(640, 60)
+            Background(row, COLORS.card)
+
+            row.icon = row:CreateTexture(nil, "ARTWORK")
+            row.icon:SetSize(42, 42)
+            row.icon:SetPoint("LEFT", row, "LEFT", 10, 0)
+
+            row.name = Label(row, "", "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 62, -13, 400)
+            row.detail = Label(row, "", "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 62, -35, 400)
+            row.category = Label(row, "", "GameFontNormalSmall", "TOPRIGHT", row, "TOPRIGHT", -14, -22, 90)
             self.spellbookRows[index] = row
         end
-        local rankText = spell.subName ~= "" and (" (" .. spell.subName .. ")") or ""
-        row.name:SetText(spell.name .. rankText)
-        row.category:SetText(string.upper(spell.category))
+
+        SetSpellIcon(row.icon, spell.spellID)
+        row.name:SetText(spell.name or "Unknown spell")
+        local detail = tostring(spell.subName or "")
+        if detail == "" then
+            detail = "Known Mage service spell"
+        end
+        row.detail:SetText(detail)
+
+        local category = string.upper(tostring(spell.category or "SERVICE"))
+        row.category:SetText(category)
+        if spell.category == "food" then
+            row.category:SetTextColor(0.83, 0.68, 0.42)
+        elseif spell.category == "water" then
+            row.category:SetTextColor(0.46, 0.72, 0.9)
+        else
+            row.category:SetTextColor(COLORS.green[1], COLORS.green[2], COLORS.green[3])
+        end
+
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", self.spellbookChild, "TOPLEFT", 4, -((index - 1) * 29) - 4)
+        row:SetPoint("TOPLEFT", self.spellbookChild, "TOPLEFT", 4, -4 - ((index - 1) * rowHeight))
         row:Show()
     end
 
     for index = #spells + 1, #self.spellbookRows do
         self.spellbookRows[index]:Hide()
     end
-    self.spellbookChild:SetHeight(math.max(40, (#spells * 29) + 8))
+    self.spellbookChild:SetHeight(math.max(48, (#spells * rowHeight) + 8))
 end
-
 function ns:CreateEnchantingPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
