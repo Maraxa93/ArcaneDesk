@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.9-alpha
+- Added a No output rarity filter so Enchanting recipes without craftable item outputs remain discoverable.
+- Widened rarity filter buttons to prevent the Uncommon label from truncating.
+- Limited item-quality refreshes to item IDs requested by the rarity scanner and debounced bursts of item data events.
+- Kept unresolved item data separate from recipes that genuinely have no output item.
+
+
 ## 0.10.8-alpha
 - Fixed Provider profile panels overflowing the main window after resizing smaller.
 - Added a clipped, scrollable Provider workspace with vertical mouse-wheel scrolling.

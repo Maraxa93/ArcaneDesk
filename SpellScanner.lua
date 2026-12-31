@@ -268,7 +268,8 @@ local function GetItemQuality(itemID, itemLink)
     local request = C_Item and C_Item.RequestLoadItemDataByID
     if type(request) == "function" and not pendingItemQualityLoads[itemID] then
         pendingItemQualityLoads[itemID] = true
-        pcall(request, itemID)
+        local ok = pcall(request, itemID)
+        if not ok then pendingItemQualityLoads[itemID] = nil end
     end
     return nil
 end
@@ -1339,6 +1340,23 @@ function ns:ScanSpellbook()
 end
 
 local scannerEvents = CreateFrame("Frame")
+local itemQualityRefreshToken = 0
+
+local function QueueItemQualityRefresh()
+    itemQualityRefreshToken = itemQualityRefreshToken + 1
+    local token = itemQualityRefreshToken
+    local function RefreshIfLatest()
+        if token ~= itemQualityRefreshToken then return end
+        if ns.RefreshUI then ns:RefreshUI() end
+    end
+
+    if C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(0.2, RefreshIfLatest)
+    else
+        RefreshIfLatest()
+    end
+end
+
 local registeredEvents = {
     "PLAYER_LOGIN",
     "SPELLS_CHANGED",
@@ -1376,8 +1394,11 @@ end
 
 scannerEvents:SetScript("OnEvent", function(self, event, itemID, success)
     if event == "GET_ITEM_INFO_RECEIVED" then
-        if itemID then pendingItemQualityLoads[tonumber(itemID)] = nil end
-        if success ~= false and ns.RefreshUI then ns:RefreshUI() end
+        local requestedItemID = tonumber(itemID)
+        if requestedItemID and pendingItemQualityLoads[requestedItemID] then
+            pendingItemQualityLoads[requestedItemID] = nil
+            if success ~= false then QueueItemQualityRefresh() end
+        end
         return
     end
 

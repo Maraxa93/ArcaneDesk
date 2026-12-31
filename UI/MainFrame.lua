@@ -1012,7 +1012,11 @@ local RARITY_OPTIONS = {
     { quality = 3, label = "Rare" },
     { quality = 4, label = "Epic" },
     { quality = 5, label = "Legendary" },
+    { key = "noOutput", label = "No output" },
 }
+local function GetRarityFilterKey(option)
+    return option.key or option.quality
+end
 local RARITY_NAMES = {
     [0] = "Poor", [1] = "Common", [2] = "Uncommon",
     [3] = "Rare", [4] = "Epic", [5] = "Legendary",
@@ -1160,18 +1164,22 @@ function ns:CreateEnchantingPage(parent)
     self.enchantingRarityButtons = {}
     self.currentEnchantRarityFilters = {}
     for index, option in ipairs(RARITY_OPTIONS) do
-        local button = Button(page, option.label, 78, 22)
-        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 84), -230)
-        SetRarityButtonColor(button, option.quality)
-        local quality = option.quality
+        local button = Button(page, option.label, 88, 22)
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 94), -230)
+        if option.quality ~= nil then
+            SetRarityButtonColor(button, option.quality)
+        else
+            button.label:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+        end
+        local filterKey = GetRarityFilterKey(option)
         button:SetScript("OnClick", function()
             local filters = self.currentEnchantRarityFilters or {}
-            if filters[quality] then filters[quality] = nil else filters[quality] = true end
+            if filters[filterKey] then filters[filterKey] = nil else filters[filterKey] = true end
             self.currentEnchantRarityFilters = filters
             if self.enchantingScroll then self.enchantingScroll:SetVerticalScroll(0) end
             self:RefreshEnchantingUI()
         end)
-        self.enchantingRarityButtons[option.quality] = button
+        self.enchantingRarityButtons[filterKey] = button
     end
 
     self.enchantingResultCount = Label(page, "", "GameFontHighlightSmall",
@@ -1264,8 +1272,10 @@ function ns:RefreshEnchantingUI()
             .. " " .. tostring(recipe.spellID or "")
         local matchesQuery = query == "" or searchable:find(query, 1, true) ~= nil
         local recipeQuality = GetRecipeQuality(recipe)
+        local hasNoOutput = tonumber(recipe.itemID) == nil
         local matchesRarity = not rarityFilterActive
             or (recipeQuality ~= nil and rarityFilters[recipeQuality] == true)
+            or (hasNoOutput and rarityFilters.noOutput == true)
         if slotMatches and matchesQuery and matchesRarity then
             table.insert(recipes, recipe)
         end
@@ -1487,17 +1497,21 @@ function ns:CreateProfessionCatalogPage(parent)
     self.professionCatalogRarityButtons = {}
     self.currentProfessionRarityFilters = {}
     for index, option in ipairs(RARITY_OPTIONS) do
-        local button = Button(catalogue, option.label, 78, 22)
-        SetRarityButtonColor(button, option.quality)
-        local quality = option.quality
+        local button = Button(catalogue, option.label, 88, 22)
+        if option.quality ~= nil then
+            SetRarityButtonColor(button, option.quality)
+        else
+            button.label:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+        end
+        local filterKey = GetRarityFilterKey(option)
         button:SetScript("OnClick", function()
             local filters = self.currentProfessionRarityFilters or {}
-            if filters[quality] then filters[quality] = nil else filters[quality] = true end
+            if filters[filterKey] then filters[filterKey] = nil else filters[filterKey] = true end
             self.currentProfessionRarityFilters = filters
             if self.professionCatalogScroll then self.professionCatalogScroll:SetVerticalScroll(0) end
             self:RefreshProfessionCatalogUI()
         end)
-        self.professionCatalogRarityButtons[option.quality] = button
+        self.professionCatalogRarityButtons[filterKey] = button
     end
 
     self.professionCatalogFilters = {}
@@ -2308,12 +2322,13 @@ function ns:RefreshProfessionCatalogUI()
         "TOPLEFT", 8, rarityHeaderY)
     local rarityFilters = self.currentProfessionRarityFilters or {}
     for index, option in ipairs(RARITY_OPTIONS) do
-        local button = self.professionCatalogRarityButtons[option.quality]
+        local filterKey = GetRarityFilterKey(option)
+        local button = self.professionCatalogRarityButtons[filterKey]
         if button then
             button:ClearAllPoints()
             button:SetPoint("TOPLEFT", self.professionCatalogPage, "TOPLEFT",
-                8 + ((index - 1) * 84), rarityHeaderY - 20)
-            button:SetActive(rarityFilters[option.quality] == true, true)
+                8 + ((index - 1) * 94), rarityHeaderY - 20)
+            button:SetActive(rarityFilters[filterKey] == true, true)
         end
     end
 
@@ -2354,8 +2369,10 @@ function ns:RefreshProfessionCatalogUI()
             local recipeSlot = GetRecipeSlot(recipe)
             local matchesSlot = slotFilter == "all" or recipeSlot == slotFilter
             local recipeQuality = GetRecipeQuality(recipe)
+            local hasNoOutput = tonumber(recipe.itemID) == nil
             local matchesRarity = not rarityFilterActive
                 or (recipeQuality ~= nil and rarityFilters[recipeQuality] == true)
+                or (hasNoOutput and rarityFilters.noOutput == true)
             local searchable = string.lower(tostring(recipe.name or ""))
                 .. " " .. string.lower(tostring(recipe.description or ""))
                 .. " " .. string.lower(tostring(recipe.category or ""))
@@ -2363,6 +2380,7 @@ function ns:RefreshProfessionCatalogUI()
                 .. " " .. tostring(recipe.id or recipe.spellID or "")
                 .. " " .. tostring(recipe.itemID or "")
                 .. " " .. string.lower(RARITY_NAMES[recipeQuality] or "")
+                .. (hasNoOutput and " no output" or "")
             local matchesQuery = query == "" or searchable:find(query, 1, true) ~= nil
             if show and matchesSlot and matchesQuery and matchesRarity then
                 table.insert(recipes, recipe)
