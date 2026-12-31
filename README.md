@@ -64,7 +64,7 @@ This is only a diagnostic. Custom-channel delivery has not yet been confirmed ac
 
 | Command | Description |
 |---|---|
-| `/ad` or `/ad` | Open or close the addon |
+| `/ad` | Open or close the addon |
 | `/ad reset` | Reset the main window position |
 | `/ad test CharacterName` | Test direct addon-message communication with a player |
 | `/ad channeltest` | Test custom-channel addon-message communication |
