@@ -3,7 +3,7 @@
 ## Notes: Universal mage service marketplace for WoW Forever
 ## Author: Maraxa93
 ## Version: 0.10.25-alpha
-## IconTexture: Interface\AddOns\ArcaneDesk\assets\Mage-Services-Icon
+## IconTexture: Interface\AddOns\ArcaneDesk\assets\ArcaneDesk-Icon
 ## SavedVariables: ArcaneDeskDB
 
 Core.lua
