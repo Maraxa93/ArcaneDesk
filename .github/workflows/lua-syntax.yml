@@ -1,4 +1,4 @@
-name: Lua syntax check
+name: Lua syntax check and package
 
 on:
   push:
@@ -20,5 +20,26 @@ jobs:
       - name: Parse all addon Lua files
         run: |
           find . -type f -name '*.lua' -print0 | xargs -0 -r -n1 luac5.1 -p
+
       - name: Run Lua 5.1 unit tests
         run: lua5.1 tests/run.lua
+
+      - name: Build CurseForge package
+        if: github.event_name == 'push'
+        run: |
+          mkdir -p package/ArcaneDesk
+          cp ArcaneDesk.toc Core.lua Database.lua Communication.lua EnchantDatabase.lua SpellScanner.lua package/ArcaneDesk/
+          cp -R Localization Modules UI assets package/ArcaneDesk/
+          cd package
+          zip -r ../ArcaneDesk-0.10.25-alpha.zip ArcaneDesk
+          cd ..
+          unzip -l ArcaneDesk-0.10.25-alpha.zip
+
+      - name: Upload CurseForge package
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArcaneDesk-0.10.25-alpha
+          path: ArcaneDesk-0.10.25-alpha.zip
+          if-no-files-found: error
+          retention-days: 30
