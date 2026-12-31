@@ -2087,7 +2087,29 @@ function ns:CreateMainFrame()
 
     local frame = CreateFrame("Frame", "MageServicesMainFrame", UIParent)
     frame:SetSize(MAIN_WIDTH, MAIN_HEIGHT)
-    frame:SetPoint("CENTER")
+
+    local settings = self:GetProfile().settings or {}
+    local savedPosition = settings.mainFramePosition
+    local uiWidth = UIParent:GetWidth() or MAIN_WIDTH
+    local uiHeight = UIParent:GetHeight() or MAIN_HEIGHT
+    local centerX, centerY
+
+    if type(savedPosition) == "table"
+        and type(savedPosition.x) == "number"
+        and type(savedPosition.y) == "number" then
+        centerX = savedPosition.x * uiWidth
+        centerY = savedPosition.y * uiHeight
+
+        -- Keep the entire window on-screen when the resolution or UI scale changes.
+        local halfWidth = math.min(MAIN_WIDTH / 2, math.max(0, uiWidth / 2 - 20))
+        local halfHeight = math.min(MAIN_HEIGHT / 2, math.max(0, uiHeight / 2 - 20))
+        centerX = math.max(halfWidth + 20, math.min(uiWidth - halfWidth - 20, centerX))
+        centerY = math.max(halfHeight + 20, math.min(uiHeight - halfHeight - 20, centerY))
+        frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT",
+            centerX, centerY)
+    else
+        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    end
     frame:SetFrameStrata("DIALOG")
     frame:SetMovable(true)
     frame:EnableMouse(true)
@@ -2162,19 +2184,46 @@ function ns:CreateMainFrame()
     close:SetScript("OnClick", function() frame:Hide() end)
 
     local moving = false
+    local function SaveFramePosition()
+        local x, y = frame:GetCenter()
+        local width = UIParent:GetWidth()
+        local height = UIParent:GetHeight()
+        if not x or not y or not width or not height or width <= 0 or height <= 0 then
+            return
+        end
+
+        local profile = ns:GetProfile()
+        profile.settings = profile.settings or {}
+        profile.settings.mainFramePosition = {
+            x = x / width,
+            y = y / height,
+        }
+    end
+
     frame:RegisterEvent("PLAYER_REGEN_DISABLED")
     frame:SetScript("OnEvent", function(self, event)
         if event == "PLAYER_REGEN_DISABLED" and moving then
             moving = false
             if not (InCombatLockdown and InCombatLockdown()) then
                 frame:StopMovingOrSizing()
+                SaveFramePosition()
             end
         end
     end)
 
+    frame:SetScript("OnHide", function()
+        if moving then
+            moving = false
+            if not (InCombatLockdown and InCombatLockdown()) then
+                frame:StopMovingOrSizing()
+            end
+        end
+        SaveFramePosition()
+    end)
+
     -- Use explicit mouse down/up handling rather than relying on drag-threshold
-    -- events from a child frame. This makes the whole header a predictable drag
-    -- handle and prevents the window from feeling stuck against the screen edge.
+    -- events from a child frame. Save the frame's normalized screen position at
+    -- the end of every drag so reopening/reloading never recenters it.
     header:EnableMouse(true)
     header:SetScript("OnMouseDown", function(_, mouseButton)
         if mouseButton ~= "LeftButton" then return end
@@ -2187,6 +2236,7 @@ function ns:CreateMainFrame()
         moving = false
         if not (InCombatLockdown and InCombatLockdown()) then
             frame:StopMovingOrSizing()
+            SaveFramePosition()
         end
     end)
 
