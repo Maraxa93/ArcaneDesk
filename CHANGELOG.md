@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.9-alpha
+- Redesigned Provider as a profile editor and public-listing preview.
+- Added Available, Busy and Offline provider presence states with SavedVariables persistence.
+- Migrated legacy provider enabled state into the new availability status without resetting profile details.
+- Added a live local preview of enabled services and their configured prices.
+- Updated the application header and Overview provider metric to reflect all three statuses.
+- Clearly marked the provider preview as local until network discovery is implemented and tested.
+
 ## 0.6.8-alpha
 - Redesigned Spellbook as bordered spell cards with icons, rank details and colored category labels.
 - Added spellbook category counters for Food, Water and Portals.
