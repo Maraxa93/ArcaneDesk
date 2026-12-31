@@ -1168,6 +1168,7 @@ local registeredEvents = {
     "PLAYER_LOGIN",
     "SPELLS_CHANGED",
     "LEARNED_SPELL_IN_SKILL_LINE",
+    "SKILL_LINES_CHANGED",
     "NEW_RECIPE_LEARNED",
     "TRADE_SKILL_SHOW",
     "TRADE_SKILL_CLOSE",
@@ -1199,7 +1200,8 @@ end
 
 scannerEvents:SetScript("OnEvent", function(self, event)
     if event == "PLAYER_LOGIN" or event == "SPELLS_CHANGED"
-        or event == "LEARNED_SPELL_IN_SKILL_LINE" then
+        or event == "LEARNED_SPELL_IN_SKILL_LINE"
+        or event == "SKILL_LINES_CHANGED" then
         if ns.ScanSpellbook then ns:ScanSpellbook() end
         return
     end
