@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.10-alpha
+- Moved the Enchanting Open action to the shared top-right profession button, matching Open Tailoring.
+- Removed the duplicate lower Open Enchanting button and moved Rescan into the freed top-right position.
+
+
 ## 0.10.9-alpha
 - Added a No output rarity filter so Enchanting recipes without craftable item outputs remain discoverable.
 - Widened rarity filter buttons to prevent the Uncommon label from truncating.

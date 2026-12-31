@@ -1072,14 +1072,8 @@ function ns:CreateEnchantingPage(parent)
     self.enchantingStatus = Label(page, "Open Enchanting to scan recipes.", "GameFontNormalSmall",
         "TOPLEFT", page, "TOPLEFT", 8, -56, 500)
 
-    local open = Button(page, "Open Enchanting", 126, 25)
-    open:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -8)
-    open:SetScript("OnClick", function()
-        if ns.OpenEnchantingProfession then ns:OpenEnchantingProfession() end
-    end)
-
     local rescan = Button(page, "Rescan", 78, 23)
-    rescan:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -38)
+    rescan:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -8)
     rescan:SetScript("OnClick", function()
         if ns.ScanEnchantingRecipes then
             ns.ScanEnchantingRecipes()
@@ -2214,25 +2208,37 @@ function ns:RefreshProfessionCatalogUI()
 
     local openProfessionButton = self.professionCatalogOpenButton
     if openProfessionButton then
-        if selected and not isEnchanting then
+        if selected then
             local selectedNameForButton = tostring(selected.name or "profession")
             openProfessionButton:SetText("Open " .. selectedNameForButton)
             openProfessionButton:Show()
-            local selectedSkillLineID = selected.skillLineID
-            local selectedProfessionID = selected.professionID
-            local selectedKey = tostring(selected.key)
-            openProfessionButton:SetScript("OnClick", function()
-                local opened, reason = ns:OpenProfession(
-                    selectedSkillLineID, selectedProfessionID, selectedKey
-                )
-                if self.professionCatalogStatus then
-                    if opened then
-                        self.professionCatalogStatus:SetText("Opening " .. selectedNameForButton .. " and loading recipes...")
-                    else
-                        self.professionCatalogStatus:SetText(tostring(reason or "Could not open profession."))
+
+            if isEnchanting then
+                openProfessionButton:SetScript("OnClick", function()
+                    local opened = ns:OpenEnchantingProfession()
+                    if self.professionCatalogStatus then
+                        self.professionCatalogStatus:SetText(opened
+                            and "Opening Enchanting and loading recipes..."
+                            or "Could not open Enchanting. Check that the profession is learned.")
                     end
-                end
-            end)
+                end)
+            else
+                local selectedSkillLineID = selected.skillLineID
+                local selectedProfessionID = selected.professionID
+                local selectedKey = tostring(selected.key)
+                openProfessionButton:SetScript("OnClick", function()
+                    local opened, reason = ns:OpenProfession(
+                        selectedSkillLineID, selectedProfessionID, selectedKey
+                    )
+                    if self.professionCatalogStatus then
+                        if opened then
+                            self.professionCatalogStatus:SetText("Opening " .. selectedNameForButton .. " and loading recipes...")
+                        else
+                            self.professionCatalogStatus:SetText(tostring(reason or "Could not open profession."))
+                        end
+                    end
+                end)
+            end
         else
             openProfessionButton:Hide()
         end
