@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0-alpha
+- Added Forever spellbook scanner using C_SpellBook.
+- Added automatic detection for Conjure Food, Conjure Water and city Portal spells.
+- Added Spellbook tab with scan counts and detected service spells.
+- Added learned Enchanting recipe discovery through C_TradeSkillUI.
+- Added Enchanting catalogue with independent offer toggles and prices.
+- Added SavedVariables storage for per-recipe Enchanting offers.
+- Added rescan controls and automatic refresh on spellbook/profession update events.
+
 ## 0.3.0-alpha
 - Added Item Catalog tab with Food, Water and Portal categories.
 - Added offer/hide toggles and independent price text for every catalog entry.
