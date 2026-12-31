@@ -65,12 +65,6 @@ local function Button(parent, text, width, height)
     SetTextureColor(button.accent, COLORS.gold)
     button.accent:Hide()
 
-    button.selectedMarker = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    button.selectedMarker:SetPoint("RIGHT", button, "RIGHT", -10, 0)
-    button.selectedMarker:SetText("●")
-    button.selectedMarker:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
-    button.selectedMarker:Hide()
-
     button.activeTop = button:CreateTexture(nil, "ARTWORK")
     button.activeTop:SetHeight(1)
     button.activeTop:SetPoint("TOPLEFT", button, "TOPLEFT", 4, 0)
@@ -96,19 +90,24 @@ local function Button(parent, text, width, height)
         self.label:SetText(self.baseText)
     end
 
-    function button:SetActive(active)
+    function button:SetActive(active, compact)
         self.active = active == true
+        if compact ~= nil then
+            self.compactActiveStyle = compact == true
+        end
         if self.active then
             button.background:SetColorTexture(0.31, 0.235, 0.15, 1)
-            self.accent:Show()
-            self.selectedMarker:Show()
+            if self.compactActiveStyle then
+                self.accent:Hide()
+            else
+                self.accent:Show()
+            end
             self.activeTop:Show()
             self.activeBottom:Show()
             self.label:SetTextColor(1, 0.9, 0.72)
         else
             SetTextureColor(self.background, COLORS.panel)
             self.accent:Hide()
-            self.selectedMarker:Hide()
             self.activeTop:Hide()
             self.activeBottom:Hide()
             self.label:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
@@ -612,6 +611,10 @@ function ns:RefreshEnchantingUI()
     end
 
     local filter = self.currentEnchantFilter or "known"
+    for filterID, button in pairs(self.enchantingFilters or {}) do
+        button:SetActive(filterID == filter, true)
+    end
+
     local sourceRecipes
     if filter == "missing" then
         sourceRecipes = missing
