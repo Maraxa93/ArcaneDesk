@@ -517,58 +517,55 @@ test("gold receipt validation and failed status sync do not complete an order", 
     assertTrue(sendReason ~= nil)
 end)
 
-test("clear history removes terminal orders and resets received gold only", function()
+test("gold history periods filter receipts without deleting saved orders or gold", function()
     resetDatabase()
+    local now = time()
+    local todayStart = ns:GetGoldReceivedPeriodStart("today", now)
+    local monthStart = ns:GetGoldReceivedPeriodStart("month", now)
+    local weekStart = ns:GetGoldReceivedPeriodStart("week", now)
+    assertTrue(todayStart <= now)
+    assertTrue(monthStart <= todayStart)
+    assertEqual(weekStart, now - (7 * 24 * 60 * 60))
 
-    local pendingOK, pendingOrder = ns:AddRemoteOrder({
-        remoteID = "clear-pending", peer = "ProviderA", role = "buyer",
-        service = "Portal", request = "Darnassus",
-    })
-    local activeOK, activeOrder = ns:AddRemoteOrder({
-        remoteID = "clear-active", peer = "CustomerB", role = "provider",
-        service = "Enchanting", request = "Chest enchant",
-    })
-    local completedOK, completedOrder = ns:AddRemoteOrder({
-        remoteID = "clear-completed", peer = "CustomerC", role = "provider",
-        service = "Portal", request = "Ironforge",
-    })
-    local declinedOK, declinedOrder = ns:AddRemoteOrder({
-        remoteID = "clear-declined", peer = "CustomerD", role = "provider",
-        service = "Food", request = "Conjured food",
-    })
-    local cancelledOK, cancelledOrder = ns:AddRemoteOrder({
-        remoteID = "clear-cancelled", peer = "CustomerE", role = "provider",
-        service = "Water", request = "Conjured water",
-    })
-    local buyerHistoryOK, buyerHistoryOrder = ns:AddRemoteOrder({
-        remoteID = "clear-buyer-history", peer = "ProviderF", role = "buyer",
-        service = "Portal", request = "Theramore",
-    })
+    local function addReceipt(id, amount, receivedAt, role)
+        local ok, order = ns:AddRemoteOrder({
+            remoteID = id, peer = "Customer-" .. id,
+            role = role or "provider", service = "Portal", request = "Darnassus",
+        })
+        assertTrue(ok)
+        order.status = "completed"
+        order.goldReceivedHundredths = amount
+        order.goldReceivedUpdatedAt = receivedAt
+        order.updatedAt = receivedAt
+        return order
+    end
 
-    assertTrue(pendingOK and activeOK and completedOK and declinedOK and cancelledOK and buyerHistoryOK)
-    activeOrder.status = "accepted"
-    completedOrder.status = "completed"
-    completedOrder.goldReceivedHundredths = 1250
-    declinedOrder.status = "declined"
-    declinedOrder.goldReceivedHundredths = nil
-    cancelledOrder.status = "cancelled"
-    buyerHistoryOrder.status = "completed"
-    buyerHistoryOrder.goldReceivedHundredths = 999900
+    local todayOrder = addReceipt("period-today", 1250, now - 60)
+    local olderWeekOrder = addReceipt("period-week", 2500, now - (3 * 24 * 60 * 60))
+    local olderMonthOrder = addReceipt("period-month", 3750, monthStart - 60)
+    local buyerOrder = addReceipt("period-buyer", 999900, now - 30, "buyer")
 
-    assertEqual(ns:GetTotalGoldReceived(), 1250)
-    local removed, removedGold = ns:ClearOrderHistory()
-    assertEqual(removed, 4,
-        "completed provider, declined, cancelled and completed buyer history should be removed")
-    assertEqual(removedGold, 1250)
-    assertEqual(#ns:GetOrders(), 2)
-    assertEqual(findOrder("clear-pending", "buyer"), pendingOrder)
-    assertEqual(findOrder("clear-active", "provider"), activeOrder)
-    assertEqual(activeOrder.status, "accepted")
-    assertEqual(ns:GetTotalGoldReceived(), 0)
+    local todayGold, todayCount = ns:GetGoldReceivedStats("today", now)
+    assertEqual(todayGold, 1250)
+    assertEqual(todayCount, 1)
+    local weekGold, weekCount = ns:GetGoldReceivedStats("week", now)
+    assertEqual(weekGold, 3750)
+    assertEqual(weekCount, 2)
+    local monthGold, monthCount = ns:GetGoldReceivedStats("month", now)
+    assertEqual(monthGold, 3750)
+    assertEqual(monthCount, 2)
+    local allGold, allCount = ns:GetGoldReceivedStats("all", now)
+    assertEqual(allGold, 7500)
+    assertEqual(allCount, 3)
+    assertEqual(ns:GetTotalGoldReceived(), 7500)
 
-    local secondRemoved = ns:ClearOrderHistory()
-    assertEqual(secondRemoved, 0)
-    assertEqual(#ns:GetOrders(), 2)
+    assertEqual(#ns:GetOrders(), 4,
+        "changing reporting periods must never remove saved order history")
+    assertEqual(todayOrder.goldReceivedHundredths, 1250)
+    assertEqual(olderWeekOrder.goldReceivedHundredths, 2500)
+    assertEqual(olderMonthOrder.goldReceivedHundredths, 3750)
+    assertEqual(buyerOrder.goldReceivedHundredths, 999900,
+        "buyer-side receipts must not count toward provider earnings")
 end)
 
 test("recorded gold receipts are immutable and cannot be edited", function()
