@@ -689,7 +689,7 @@ function ns:CreateServicesPage(parent)
     self.servicesChild = child
     child:SetWidth(700)
 
-    Label(child, "MAGE SERVICES", "GameFontNormalSmall",
+    Label(child, "ARCANEDESK", "GameFontNormalSmall",
         "TOPLEFT", child, "TOPLEFT", 8, -10, 300)
         :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
 
@@ -906,7 +906,7 @@ end
 
 function ns:ShowCatalogCategory(categoryID)
     if InCombatLockdown and InCombatLockdown() then
-        print("|cffffaa55Mage Services:|r Item Catalog navigation is locked during combat; Make buttons remain usable.")
+        print("|cffffaa55ArcaneDesk:|r Item Catalog navigation is locked during combat; Make buttons remain usable.")
         return
     end
     self.currentCatalogCategory = categoryID
@@ -1918,7 +1918,7 @@ function ns:CreateProviderDiscoveryPage(parent)
     self.discoveryRows = {}
 
     Label(page, "Find Providers", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Find other Mage Services players through your group, guild or a direct character scan.",
+    Label(page, "Find other ArcaneDesk players through your group, guild or a direct character scan.",
         "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 660)
 
     self.discoveryStatusText = Label(page, "No discovery scan has been run this session.",
@@ -2402,10 +2402,10 @@ function ns:CreateSettingsPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
     Label(page, "Settings & information", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Mage Services " .. (self.VERSION or "0.5.0-alpha"), "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -58)
+    Label(page, "ArcaneDesk " .. (self.VERSION or "0.5.0-alpha"), "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -58)
     Label(page, "Target interface: 16001 (WoW Forever 1.60.1)", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -84)
     Label(page, "Commands", "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -135)
-    Label(page, "/msvc  - open or close Mage Services\n/mageservices  - alternative command", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -160, 610)
+    Label(page, "/msvc  - open or close ArcaneDesk\n/mageservices  - alternative command", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -160, 610)
     AddSectionDivider(page, -220)
     Label(page, "Prices are text labels only. The addon does not collect gold, initiate trades, create portals or perform protected actions.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -244, 610)
     return page
@@ -3322,7 +3322,7 @@ end
 
 function ns:ShowTab(tabName)
     if InCombatLockdown and InCombatLockdown() then
-        print("|cffffaa55Mage Services:|r Workspace navigation is locked during combat; Make buttons remain usable.")
+        print("|cffffaa55ArcaneDesk:|r Workspace navigation is locked during combat; Make buttons remain usable.")
         return
     end
     self.currentTab = tabName
@@ -3442,7 +3442,7 @@ function ns:CreateMainFrame()
     logoTexture:SetAllPoints(logo)
     logoTexture:SetTexture("Interface\\AddOns\\MageServices\\assets\\Mage-Services-Icon")
 
-    local title = Label(header, "MAGE SERVICES", "GameFontNormalLarge", "TOPLEFT", header, "TOPLEFT", 68, -15, 300)
+    local title = Label(header, "ARCANEDESK", "GameFontNormalLarge", "TOPLEFT", header, "TOPLEFT", 68, -15, 300)
     title:SetTextColor(0.96, 0.88, 0.73)
     local subtitle = Label(header, "ARCANE SERVICE MARKETPLACE", "GameFontNormalSmall", "TOPLEFT", header, "TOPLEFT", 69, -43, 340)
     subtitle:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
@@ -3459,7 +3459,7 @@ function ns:CreateMainFrame()
     close:SetPoint("TOPRIGHT", header, "TOPRIGHT", -5, -5)
     close:SetScript("OnClick", function()
         if InCombatLockdown and InCombatLockdown() then
-            print("|cffffaa55Mage Services:|r Close the workspace after combat.")
+            print("|cffffaa55ArcaneDesk:|r Close the workspace after combat.")
             return
         end
         frame:Hide()
@@ -3585,7 +3585,7 @@ function ns:CreateMainFrame()
     end)
     resizeHandle:SetScript("OnEnter", function()
         GameTooltip:SetOwner(resizeHandle, "ANCHOR_TOPLEFT")
-        GameTooltip:SetText("Drag to resize Mage Services")
+        GameTooltip:SetText("Drag to resize ArcaneDesk")
         GameTooltip:Show()
     end)
     resizeHandle:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -3747,7 +3747,7 @@ function ns:EnsureOrderNotificationFrame()
     accent:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1, 1)
     SetTextureColor(accent, COLORS.gold)
 
-    local brand = Label(frame, "MAGE SERVICES", "GameFontNormalSmall",
+    local brand = Label(frame, "ARCANEDESK", "GameFontNormalSmall",
         "TOPLEFT", frame, "TOPLEFT", 18, -11, 250)
     brand:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
 
@@ -3923,7 +3923,7 @@ end
 
 function ns:ShowGoldReceiptDialog(orderID)
     if InCombatLockdown and InCombatLockdown() then
-        print("|cffffaa55Mage Services:|r Gold receipts can only be entered outside combat.")
+        print("|cffffaa55ArcaneDesk:|r Gold receipts can only be entered outside combat.")
         return false
     end
 
@@ -4030,19 +4030,19 @@ SlashCmdList.MAGESERVICES = function(message)
         if ns.TestCommunication then
             ns:TestCommunication(argument)
         else
-            print("|cffff5555Mage Services:|r Communication module is unavailable.")
+            print("|cffff5555ArcaneDesk:|r Communication module is unavailable.")
         end
         return
     elseif command == "channeltest" then
         if ns.TestChannelCommunication then
             ns:TestChannelCommunication()
         else
-            print("|cffff5555Mage Services:|r Channel test is unavailable.")
+            print("|cffff5555ArcaneDesk:|r Channel test is unavailable.")
         end
         return
     elseif command == "reset" then
         if InCombatLockdown and InCombatLockdown() then
-            print("|cffffaa55Mage Services:|r Window position can only be reset outside combat.")
+            print("|cffffaa55ArcaneDesk:|r Window position can only be reset outside combat.")
             return
         end
         local profile = ns:GetProfile()
@@ -4060,11 +4060,11 @@ SlashCmdList.MAGESERVICES = function(message)
         ns.mainFrame:ClearAllPoints()
         ns.mainFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
         ns.mainFrame:Show()
-        print("|cffd9b46aMage Services:|r Window position reset to screen center.")
+        print("|cffd9b46aArcaneDesk:|r Window position reset to screen center.")
         return
     elseif command == "help" then
-        print("|cffd9b46aMage Services commands:|r")
-        print("/msvc - open or close Mage Services")
+        print("|cffd9b46aArcaneDesk commands:|r")
+        print("/msvc - open or close ArcaneDesk")
         print("/msvc reset - center the window and clear its saved position")
         print("/msvc test CharacterName - test direct addon communication")
         print("/msvc channeltest - test custom-channel addon communication")
@@ -4072,7 +4072,7 @@ SlashCmdList.MAGESERVICES = function(message)
     end
 
     if InCombatLockdown and InCombatLockdown() then
-        print("|cffffaa55Mage Services:|r Open/close the workspace outside combat. Keep it open before combat to use Make.")
+        print("|cffffaa55ArcaneDesk:|r Open/close the workspace outside combat. Keep it open before combat to use Make.")
         return
     end
     if not ns.mainFrame then ns:CreateMainFrame() end
