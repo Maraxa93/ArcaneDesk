@@ -4,7 +4,7 @@
 
 A modular, community-driven service marketplace addon for **World of Warcraft: Forever**. Mage Services lets players publish profession and crafting offers, discover other providers, and manage service requests without leaving the game.
 
-<sub>Current development version: **0.10.15-alpha** · WoW Forever interface **16001** · Lua **5.1**</sub>
+<sub>Current development version: **0.10.16-alpha** · WoW Forever interface **16001** · Lua **5.1**</sub>
 
 ## Features
 
@@ -83,7 +83,7 @@ Run the Lua 5.1 unit tests from the repository root with:
 lua5.1 tests/run.lua
 ```
 
-The test suite covers provider-summary generation, remote-order deduplication, acknowledgements, status transitions and send-failure rollback. It complements, but does not replace, a live test with two WoW clients.
+The test suite covers provider-summary generation, remote-order deduplication, acknowledgement validation, reload recovery, status transitions and send-failure rollback. It complements, but does not replace, a live test with two WoW clients.
 
 ## Installation
 

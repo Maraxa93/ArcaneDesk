@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.16-alpha
+- Recover outgoing online orders left in the transient Sending state after a client reload by marking delivery as unconfirmed.
+- Ignore online-order acknowledgements with unsupported status values.
+- Added regression tests for reload recovery and acknowledgement validation.
+
 ## 0.10.15-alpha
 - Grouped enabled Food, Water and Portal catalogue entries in Provider Discovery without duplicating their parent services.
 - Kept a single active item or destination identifiable, while summarizing multiple entries by category count.

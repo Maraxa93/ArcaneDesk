@@ -534,6 +534,10 @@ function ns:InitializeCommunication()
         local ackID, ackStatus = message:match("^O|R|([%w%-]+)|([%a]+)$")
         if ackID then
             if channel ~= "WHISPER" then return end
+            if ackStatus ~= "received" and ackStatus ~= "unavailable"
+                and ackStatus ~= "rejected" then
+                return
+            end
             local order = FindRemoteOrder(ackID, senderName, "buyer")
             if order then
                 order.delivery = ackStatus

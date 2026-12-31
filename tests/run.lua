@@ -71,6 +71,38 @@ test("local orders validate required fields and support valid status changes", f
     assertEqual(order.status, "completed")
 end)
 
+test("reload converts persisted outgoing sending orders to unconfirmed", function()
+    MageServicesDB = {
+        profile = {
+            orders = {
+                {
+                    id = "OUT-stuck", remote = true, role = "buyer",
+                    remoteID = "stuck", peer = "provider",
+                    delivery = "sending", status = "pending", createdAt = 1,
+                },
+                {
+                    id = "OUT-acked", remote = true, role = "buyer",
+                    remoteID = "acked", peer = "provider",
+                    delivery = "received", status = "pending", createdAt = 2,
+                },
+                {
+                    id = "IN-provider", remote = true, role = "provider",
+                    remoteID = "incoming", peer = "buyer",
+                    delivery = "received", status = "pending", createdAt = 3,
+                },
+            },
+        },
+    }
+    ns:InitializeDatabase()
+    local orders = ns:GetOrders()
+    assertEqual(orders[1].delivery, "unconfirmed",
+        "an interrupted send must not remain stuck after reload")
+    assertEqual(orders[2].delivery, "received",
+        "confirmed delivery must be preserved")
+    assertEqual(orders[3].delivery, "received",
+        "incoming provider records must not be changed")
+end)
+
 test("remote order insertion is idempotent for the same peer, ID and role", function()
     resetDatabase()
     local ok, first, inserted = ns:AddRemoteOrder({
@@ -341,6 +373,9 @@ test("outgoing online orders acknowledge delivery and synchronize provider statu
     assertEqual(order.delivery, "sending")
     assertTrue(string.find(messages[#messages].message, "^O|N|", 1, false))
 
+    dispatch("O|R|" .. remoteID .. "|unexpected", "Provider-Realm")
+    assertEqual(order.delivery, "sending",
+        "an unknown ACK value must not mutate delivery state")
     dispatch("O|R|" .. remoteID .. "|received", "Provider-Realm")
     assertEqual(order.delivery, "received")
     dispatch("O|S|" .. remoteID .. "|accepted", "Provider-Realm")

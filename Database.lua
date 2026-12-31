@@ -88,7 +88,15 @@ function ns:InitializeDatabase()
 
     EnsureTable(profile, "enchantingOffers")
     EnsureTable(profile, "settings")
-    EnsureTable(profile, "orders")
+    local orders = EnsureTable(profile, "orders")
+    -- A reload cancels the in-memory acknowledgement timeout. A persisted
+    -- "sending" state therefore cannot still be actively waiting for an ACK.
+    for _, order in ipairs(orders) do
+        if type(order) == "table" and order.remote == true
+            and order.role == "buyer" and order.delivery == "sending" then
+            order.delivery = "unconfirmed"
+        end
+    end
     EnsureTable(profile, "professionServices")
     EnsureTable(profile, "professionRecipeCache")
     EnsureTable(profile, "professionRecipeOffers")
