@@ -2398,17 +2398,88 @@ function ns:CreateOrdersPage(parent)
     return page
 end
 
+function ns:GetSetting(key, defaultValue)
+    local settings = self:GetProfile().settings
+    local value = settings[key]
+    if value == nil then return defaultValue end
+    return value
+end
+
+function ns:SetSetting(key, value)
+    local settings = self:GetProfile().settings
+    settings[key] = value
+    if self.RefreshSettingsUI then self:RefreshSettingsUI() end
+end
+
 function ns:CreateSettingsPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
-    Label(page, "Settings & information", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "ArcaneDesk " .. (self.VERSION or "0.5.0-alpha"), "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -58)
-    Label(page, "Target interface: 16001 (WoW Forever 1.60.1)", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -84)
-    Label(page, "Commands", "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -135)
-    Label(page, "/ad  - open or close ArcaneDesk", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -160, 610)
-    AddSectionDivider(page, -220)
-    Label(page, "Prices are text labels only. The addon does not collect gold, initiate trades, create portals or perform protected actions.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -244, 610)
+    Label(page, "Settings", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
+    Label(page, "General", "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -48)
+        :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+
+    self.settingsControls = {}
+    local function AddToggle(key, title, description, y, defaultValue)
+        local button = Button(page, "OFF", 82, 26)
+        button:SetPoint("TOPRIGHT", page, "TOPRIGHT", -18, y + 4)
+        button:SetScript("OnClick", function()
+            self:SetSetting(key, not self:GetSetting(key, defaultValue))
+        end)
+        local label = Label(page, title, "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 16, y, 300)
+        local detail = Label(page, description, "GameFontHighlightSmall",
+            "TOPLEFT", page, "TOPLEFT", 16, y - 20, 650)
+        self.settingsControls[key] = { button = button, label = label, detail = detail, defaultValue = defaultValue }
+    end
+
+    AddToggle("showNotifications", "Order notifications",
+        "Show incoming orders and order status pop-ups.", -78, true)
+    AddToggle("rememberLastTab", "Remember last workspace tab",
+        "Reopen ArcaneDesk on the last tab you visited.", -136, true)
+    AddToggle("lockWindow", "Lock window position",
+        "Prevent accidental movement of the ArcaneDesk window.", -194, false)
+
+    Label(page, "Interface scale", "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 16, -276)
+    Label(page, "Choose a comfortable size for the workspace.", "GameFontHighlightSmall",
+        "TOPLEFT", page, "TOPLEFT", 16, -298, 620)
+    self.settingsScaleButtons = {}
+    for index, scale in ipairs({ 0.9, 1.0, 1.1 }) do
+        local button = Button(page, tostring(math.floor(scale * 100 + 0.5)) .. "%", 72, 26)
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", 16 + ((index - 1) * 82), -320)
+        button:SetScript("OnClick", function()
+            self:SetSetting("uiScale", scale)
+            if self.mainFrame then self.mainFrame:SetScale(scale) end
+        end)
+        self.settingsScaleButtons[scale] = button
+    end
+
+    AddSectionDivider(page, -372)
+    Label(page, "About", "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -398)
+        :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+    Label(page, "ArcaneDesk " .. (self.VERSION or "0.10.25-alpha"),
+        "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 16, -426)
+    Label(page, "Target interface: 16001 (WoW Forever 1.60.1)",
+        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 16, -450)
+    Label(page, "/ad  - open or close ArcaneDesk",
+        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 16, -480, 650)
+    Label(page, "Prices are text labels only. The addon does not collect gold, initiate trades, create portals or perform protected actions.",
+        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 16, -526, 700)
+
+    self:RefreshSettingsUI()
     return page
+end
+
+function ns:RefreshSettingsUI()
+    for key, control in pairs(self.settingsControls or {}) do
+        local enabled = self:GetSetting(key, control.defaultValue) == true
+        control.button:SetText(enabled and "ON" or "OFF")
+        control.button:SetActive(enabled, true)
+        control.button.background:SetColorTexture(enabled and 0.13 or 0.18,
+            enabled and 0.31 or 0.19, enabled and 0.21 or 0.22, 1)
+    end
+    local selectedScale = tonumber(self:GetSetting("uiScale", 1.0)) or 1.0
+    for scale, button in pairs(self.settingsScaleButtons or {}) do
+        button:SetActive(math.abs(selectedScale - scale) < 0.01, true)
+    end
 end
 
 function ns:RefreshProfessionCatalogUI()
@@ -3326,6 +3397,9 @@ function ns:ShowTab(tabName)
         return
     end
     self.currentTab = tabName
+    if self:GetSetting("rememberLastTab", true) then
+        self:GetProfile().settings.lastTab = tabName
+    end
     for name, page in pairs(self.pages or {}) do
         if name == tabName then page:Show() else page:Hide() end
     end
@@ -3359,6 +3433,7 @@ function ns:CreateMainFrame()
         end
     end
     frame:SetSize(initialWidth, initialHeight)
+    frame:SetScale(tonumber(settings.uiScale) or 1.0)
     frame:SetResizable(true)
     if frame.SetResizeBounds then
         frame:SetResizeBounds(MIN_MAIN_WIDTH, MIN_MAIN_HEIGHT, maxWidth, maxHeight)
@@ -3542,6 +3617,7 @@ function ns:CreateMainFrame()
     header:RegisterForDrag("LeftButton")
     header:SetScript("OnDragStart", function()
         if InCombatLockdown and InCombatLockdown() then return end
+        if ns:GetSetting("lockWindow", false) then return end
         moving = true
         frame:StartMoving()
     end)
@@ -3692,7 +3768,12 @@ function ns:CreateMainFrame()
 
     self.mainFrame = frame
     UpdateProfessionRowWidths()
-    self:ShowTab("overview")
+    local rememberedTab = self:GetSetting("rememberLastTab", true)
+        and self:GetProfile().settings.lastTab or nil
+    if type(rememberedTab) ~= "string" or not self.pages[rememberedTab] then
+        rememberedTab = "overview"
+    end
+    self:ShowTab(rememberedTab)
     frame:Hide()
 end
 
@@ -3874,6 +3955,7 @@ function ns:DismissOrderNotification()
 end
 
 local function QueueOrderNotification(self, notification)
+    if self:GetSetting("showNotifications", true) == false then return false end
     local key = notification.key
     local active = self.activeOrderNotification
     if active and active.key == key then return false end
