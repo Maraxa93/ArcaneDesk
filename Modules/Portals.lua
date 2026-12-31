@@ -13,10 +13,10 @@ ns.ServiceOrder[2] = "portals"
 
 ns.Catalogs = ns.Catalogs or {}
 ns.Catalogs.portals = {
-    { key = "stormwind", name = "Stormwind", detail = "Alliance · Portal spell level 40" },
-    { key = "ironforge", name = "Ironforge", detail = "Alliance · Portal spell level 40" },
-    { key = "darnassus", name = "Darnassus", detail = "Alliance · Portal spell level 50" },
-    { key = "orgrimmar", name = "Orgrimmar", detail = "Horde · Portal spell level 40" },
-    { key = "undercity", name = "Undercity", detail = "Horde · Portal spell level 40" },
-    { key = "thunderBluff", name = "Thunder Bluff", detail = "Horde · Portal spell level 50" },
+    { key = "stormwind", name = "Stormwind", detail = "Alliance · Portal spell level 40", iconSpellID = 10059 },
+    { key = "ironforge", name = "Ironforge", detail = "Alliance · Portal spell level 40", iconSpellID = 11416 },
+    { key = "darnassus", name = "Darnassus", detail = "Alliance · Portal spell level 50", iconSpellID = 11419 },
+    { key = "orgrimmar", name = "Orgrimmar", detail = "Horde · Portal spell level 40", iconSpellID = 11417 },
+    { key = "undercity", name = "Undercity", detail = "Horde · Portal spell level 40", iconSpellID = 11418 },
+    { key = "thunderBluff", name = "Thunder Bluff", detail = "Horde · Portal spell level 50", iconSpellID = 11420 },
 }
