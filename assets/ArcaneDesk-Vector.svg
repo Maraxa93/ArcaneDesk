@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">ArcaneDesk</title><desc id="desc">Blue arcane crystal floating above an open spellbook, framed in gold.</desc>
+<defs>
+ <radialGradient id="bg"><stop stop-color="#102c55"/><stop offset="1" stop-color="#030916"/></radialGradient>
+ <linearGradient id="gold" x2="0.2" y2="1"><stop stop-color="#fff2b4"/><stop offset=".42" stop-color="#e6ad42"/><stop offset="1" stop-color="#754018"/></linearGradient>
+ <linearGradient id="blue" x2=".2" y2="1"><stop stop-color="#d9ffff"/><stop offset=".3" stop-color="#48d7ff"/><stop offset="1" stop-color="#0754c9"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="512" height="512" rx="52" fill="url(#bg)"/>
+<circle cx="256" cy="245" r="205" fill="none" stroke="#087de0" stroke-width="4" opacity=".5"/>
+<circle cx="256" cy="245" r="190" fill="none" stroke="url(#gold)" stroke-width="12"/>
+<path d="M256 25 287 74 256 104 225 74Z" fill="url(#gold)"/>
+<path d="M256 83 303 175 256 242 209 175Z" fill="url(#blue)" stroke="#bdfaff" stroke-width="5" filter="url(#glow)"/>
+<path d="M256 83V242L303 175Z" fill="#0c63d8" opacity=".55"/>
+<path d="M105 275Q175 222 256 278Q337 222 407 275L393 365Q323 343 256 405Q189 343 119 365Z" fill="#091a34" stroke="url(#gold)" stroke-width="12"/>
+<path d="M120 286Q190 260 256 310V380Q184 329 125 348Z" fill="#17365c" stroke="#d6a44c" stroke-width="5"/>
+<path d="M392 286Q322 260 256 310V380Q328 329 387 348Z" fill="#0d2c57" stroke="#d6a44c" stroke-width="5"/>
+<path d="M256 310V380" stroke="#f6d17b" stroke-width="5"/>
+<path d="M145 315Q194 298 232 329M368 315Q319 298 280 329" fill="none" stroke="#70dfff" stroke-width="5" opacity=".8"/>
+<path d="M76 249Q125 179 177 208M436 249Q387 179 335 208" fill="none" stroke="#24bfff" stroke-width="8" stroke-linecap="round" filter="url(#glow)"/>
+<path d="M256 414 278 448 256 477 234 448Z" fill="url(#gold)"/>
+<g fill="#f5ce72"><path d="M116 118l7 20 20 7-20 7-7 20-7-20-20-7 20-7z"/><path d="M396 118l7 20 20 7-20 7-7 20-7-20-20-7 20-7z"/></g>
+</svg>
