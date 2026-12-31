@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.7-alpha
+- Introduced a consistent bordered card style and dark custom input fields.
+- Refreshed the Overview dashboard with clearer metric cards and profile/action panels.
+- Redesigned Services as individual service cards with spell icons, availability state and focused price controls.
+- Rebuilt Item Catalog with scrollable offer cards, spell icons, detection labels and selected category tabs.
+- Preserved existing service and item offer settings and actions.
+
 ## 0.6.6-alpha
 - Redesigned Item Catalog rows with spell icons, clear names and details, detection status, and spaced offer/price controls.
 - Added a scrollable Item Catalog workspace so all rows remain accessible.
