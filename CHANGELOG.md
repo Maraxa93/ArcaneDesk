@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.4-alpha
+- Added in-game hover tooltips to profession catalogue and Enchanting recipe rows.
+- Captured output item links, item IDs and recipe links from Forever's TradeSkillUI APIs during scans.
+- Persisted Enchanting tooltip link data in the character recipe cache.
+- Added lazy tooltip-link resolution for older cached recipes without refreshing their scan data.
+- Hovering a crafted recipe shows its produced item; Enchanting uses the recipe/enchant link when no output item exists.
+
 ## 0.8.3-alpha
 - Reset the window to screen center on upgrade from the previous off-screen position format.
 - Replaced header mouse-down/up handling with WoW's native drag-start/drag-stop lifecycle.
