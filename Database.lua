@@ -64,6 +64,7 @@ function ns:InitializeDatabase()
     EnsureTable(profile, "orders")
     EnsureTable(profile, "professionServices")
     EnsureTable(profile, "professionRecipeCache")
+    EnsureTable(profile, "professionRecipeOffers")
 end
 
 function ns:GetOrders()
@@ -168,6 +169,35 @@ end
 
 function ns:SetProfessionServicePrice(professionKey, price)
     local config = self:GetProfessionServiceConfig(professionKey)
+    if not config then return end
+    if type(price) ~= "string" then price = "" end
+    config.price = price:match("^%s*(.-)%s*$") or ""
+    self:RefreshUI()
+end
+
+function ns:GetProfessionRecipeOffer(professionKey, recipeKey)
+    local allOffers = self:GetProfile().professionRecipeOffers
+    local professionID = tostring(professionKey or "")
+    local recipeID = tostring(recipeKey or "")
+    if professionID == "" or recipeID == "" then return nil end
+    if type(allOffers[professionID]) ~= "table" then
+        allOffers[professionID] = {}
+    end
+    if type(allOffers[professionID][recipeID]) ~= "table" then
+        allOffers[professionID][recipeID] = { enabled = false, price = "" }
+    end
+    return allOffers[professionID][recipeID]
+end
+
+function ns:SetProfessionRecipeOfferEnabled(professionKey, recipeKey, enabled)
+    local config = self:GetProfessionRecipeOffer(professionKey, recipeKey)
+    if not config then return end
+    config.enabled = enabled == true
+    self:RefreshUI()
+end
+
+function ns:SetProfessionRecipeOfferPrice(professionKey, recipeKey, price)
+    local config = self:GetProfessionRecipeOffer(professionKey, recipeKey)
     if not config then return end
     if type(price) ~= "string" then price = "" end
     config.price = price:match("^%s*(.-)%s*$") or ""
