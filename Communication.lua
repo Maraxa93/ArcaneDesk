@@ -122,7 +122,7 @@ local function BuildProviderSummary(token)
     local offerEntries = {}
     local seenOffers = {}
     local function AddOffer(label, price)
-        label = SafeField(label, 18)
+        label = SafeField(label, 24)
         price = SafeField(price ~= "" and price or "Quote", 10)
         if label == "" then return end
 
