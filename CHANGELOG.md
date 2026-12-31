@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0-alpha
+- Added direct online service requests from the Provider Discovery cards and Orders composer.
+- Added persistent incoming and outgoing remote order records alongside existing local orders.
+- Added remote order receipt acknowledgements and synchronized Accept, Decline, Complete and Cancel transitions.
+- Added role-aware order status validation and peer/order matching to prevent unrelated clients from changing an order.
+- Added provider heartbeat polling over direct whispers, live status updates and offline detection for discovered providers.
+- Kept order and heartbeat packets on WHISPER only, with payload length and field validation.
+- Preserved the existing local order workflow and local order history.
+
 ## 0.9.0-alpha
 - Added Provider Discovery over PARTY, RAID, GUILD, INSTANCE_CHAT and direct WHISPER addon-message routes.
 - Added automatic provider replies with status, public display name, note, learned profession summary and active offer summary.
