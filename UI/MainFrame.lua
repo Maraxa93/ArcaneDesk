@@ -2105,9 +2105,9 @@ function ns:RefreshOrdersUI()
         end
 
         if order.remote == true and order.role == "buyer" then
-            row.buyer:SetText("TO  " .. tostring(order.peer or "Unknown provider"))
+            row.buyer:SetText("TO  " .. tostring(order.peerDisplay or order.peer or "Unknown provider"))
         elseif order.remote == true and order.role == "provider" then
-            row.buyer:SetText("FROM  " .. tostring(order.buyer or order.peer or "Unknown customer"))
+            row.buyer:SetText("FROM  " .. tostring(order.buyer or order.peerDisplay or order.peer or "Unknown customer"))
         else
             row.buyer:SetText(tostring(order.buyer or "Unknown customer"))
         end
@@ -2117,7 +2117,10 @@ function ns:RefreshOrdersUI()
         local requestText = tostring(order.request or "")
         if order.remote == true and order.role == "buyer" then
             local delivery = order.delivery == "received" and " · RECEIVED BY PROVIDER"
-                or order.delivery == "unconfirmed" and " · DELIVERY UNCONFIRMED" or " · SENDING"
+                or order.delivery == "unconfirmed" and " · DELIVERY UNCONFIRMED"
+                or order.delivery == "unavailable" and " · PROVIDER UNAVAILABLE"
+                or order.delivery == "rejected" and " · PROVIDER REJECTED REQUEST"
+                or " · SENDING"
             requestText = requestText .. delivery
         end
         row.request:SetText(requestText)
