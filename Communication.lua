@@ -7,7 +7,7 @@ local TIMEOUT_SECONDS = 15
 
 ns.Protocol = {
     prefix = PREFIX,
-    version = 1,
+    version = 2,
     enabled = false,
 }
 
@@ -187,7 +187,7 @@ local function FindRemoteOrder(remoteID, peer, role)
     for _, order in ipairs(ns:GetOrders()) do
         if order.remote == true
             and tostring(order.remoteID) == tostring(remoteID)
-            and string.lower(tostring(order.peer or "")) == string.lower(tostring(peer or ""))
+            and string.lower(tostring(order.peer or "")) == string.lower((tostring(peer or ""):match("^([^%-]+)") or tostring(peer or "")))
             and (not role or order.role == role) then
             return order
         end
@@ -241,7 +241,8 @@ function ns:SendOnlineOrder(target, service, request, price)
 
     local ok, order, inserted = self:AddRemoteOrder({
         remoteID = remoteID,
-        peer = target,
+        peer = NormalizePlayerName(target),
+        peerDisplay = target,
         role = "buyer",
         buyer = type(UnitName) == "function" and UnitName("player") or "Customer",
         service = service,
@@ -378,7 +379,8 @@ function ns:InitializeCommunication()
 
             local added, order, inserted = ns:AddRemoteOrder({
                 remoteID = orderRemoteID,
-                peer = sender,
+                peer = senderName,
+                peerDisplay = sender,
                 role = "provider",
                 buyer = sender,
                 service = service,
@@ -408,8 +410,10 @@ function ns:InitializeCommunication()
                 if ackStatus == "received" then
                     Print("Provider " .. sender .. " received order " .. ackID .. ".")
                 elseif ackStatus == "unavailable" then
+                    order.status = "declined"
                     Print(sender .. " is not accepting orders right now.")
                 elseif ackStatus == "rejected" then
+                    order.status = "declined"
                     Print(sender .. " could not store your order.")
                 end
                 if ns.RefreshUI then ns:RefreshUI() end
