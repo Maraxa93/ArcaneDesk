@@ -4,7 +4,7 @@
 
 A modular, community-driven service marketplace addon for **World of Warcraft: Forever**. ArcaneDesk lets players publish profession and crafting offers, discover other providers, and manage service requests without leaving the game.
 
-<sub>Current development version: **0.10.24-alpha** · WoW Forever interface **16001** · Lua **5.1**</sub>
+<sub>Current development version: **0.10.25-alpha** · WoW Forever interface **16001** · Lua **5.1**</sub>
 
 ## Features
 
@@ -32,7 +32,7 @@ Discovery works through communication routes available to the player. It is not 
 - Notify customers when their online request is accepted, declined, completed or cancelled, including provider-unavailable responses.
 - Review pending, active, and completed or declined order history.
 - Record the actual gold received once when completing provider-side orders and view the total in Order History; recorded amounts cannot be edited, and amounts are manually entered and are not verified by the addon.
-- Clear completed, declined, and cancelled history entries with a confirmation prompt; pending and accepted orders are preserved.
+- Filter completed, declined, and cancelled history by Today, Last 7 Days, This Month, or All Time without deleting saved orders or recorded gold.
 - Online order messages use direct addon-message whispers; both players need ArcaneDesk installed and must be online.
 
 ### Profession and item catalogues
@@ -91,7 +91,7 @@ The test suite covers provider-summary generation, remote-order deduplication, a
 
 ## Installation
 
-1. Download the latest ZIP from the [ArcaneDesk repository](https://github.com/Maraxa93/MageServices).
+1. Download the latest ZIP from the [ArcaneDesk repository](https://github.com/Maraxa93/ArcaneDesk).
 2. Extract the `ArcaneDesk` folder into `Interface/AddOns`.
 3. Make sure `ArcaneDesk.toc` is directly inside the `ArcaneDesk` folder.
 4. Restart the game or type `/reload`.
