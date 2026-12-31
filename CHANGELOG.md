@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0-alpha
+- Added Provider Discovery over PARTY, RAID, GUILD, INSTANCE_CHAT and direct WHISPER addon-message routes.
+- Added automatic provider replies with status, public display name, note, learned profession summary and active offer summary.
+- Added a Discovery workspace with Scan Group, Scan Guild, direct Scan Player and Clear actions.
+- Added session-only discovered-provider results with status and last-seen ordering.
+- Kept discovery request/reply payloads below the 255-byte addon-message limit.
+- Updated Provider profile copy to explain group/guild discovery publishing.
+
 ## 0.8.5-alpha
 - Added secure Make buttons to Food, Water and Portal entries in Item Catalog.
 - Matched each catalogue entry to the learned spell ID detected by the Spellbook scanner.
