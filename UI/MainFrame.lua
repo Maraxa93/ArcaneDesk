@@ -1982,7 +1982,12 @@ function ns:RefreshUI()
             if not name:find("enchant", 1, true) and tonumber(profession.professionID) ~= 333 then
                 local config = self:GetProfessionServiceConfig(profession.key)
                 if config and config.enabled then
-                    activeProfessionNames[#activeProfessionNames + 1] = tostring(profession.name)
+                    local professionLabel = tostring(profession.name)
+                    local professionPrice = tostring(config.price or "")
+                    if professionPrice ~= "" then
+                        professionLabel = professionLabel .. " (" .. professionPrice .. ")"
+                    end
+                    activeProfessionNames[#activeProfessionNames + 1] = professionLabel
                 end
             end
         end
