@@ -3,11 +3,13 @@ ns = ns or _G.MageServices or {}
 _G.MageServices = ns
 
 ns.Services = ns.Services or {}
+ns.ServiceOrder = ns.ServiceOrder or {}
 ns.Services.foodWater = {
     id = "foodWater",
     name = "Food & Water",
     description = "Conjured food and water for players, groups and raids.",
 }
+ns.ServiceOrder[1] = "foodWater"
 
 ns.Catalogs = ns.Catalogs or {}
 ns.Catalogs.food = {
