@@ -1036,7 +1036,24 @@ end
 
 SLASH_MAGESERVICES1 = "/mageservices"
 SLASH_MAGESERVICES2 = "/msvc"
-SlashCmdList.MAGESERVICES = function()
+SlashCmdList.MAGESERVICES = function(message)
+    local command, argument = (message or ""):match("^(%S+)%s*(.-)$")
+    command = string.lower(command or "")
+
+    if command == "test" then
+        if ns.TestCommunication then
+            ns:TestCommunication(argument)
+        else
+            print("|cffff5555Mage Services:|r Communication module is unavailable.")
+        end
+        return
+    elseif command == "help" then
+        print("|cffd9b46aMage Services commands:|r")
+        print("/msvc - open or close Mage Services")
+        print("/msvc test CharacterName - test online addon communication")
+        return
+    end
+
     if not ns.mainFrame then ns:CreateMainFrame() end
     if ns.mainFrame:IsShown() then
         ns.mainFrame:Hide()
