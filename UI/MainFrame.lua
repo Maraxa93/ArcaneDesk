@@ -68,6 +68,86 @@ local function SetSpellIcon(texture, spellID)
     end
 end
 
+local function GetRecipeTooltipLinks(recipe)
+    if type(recipe) ~= "table" then return {} end
+
+    local links = {}
+    local function AddLink(value)
+        if type(value) == "string" and value ~= "" then
+            for _, existing in ipairs(links) do
+                if existing == value then return end
+            end
+            links[#links + 1] = value
+        end
+    end
+
+    AddLink(recipe.itemLink)
+    AddLink(recipe.recipeLink)
+
+    local api = C_TradeSkillUI
+    local recipeSpellID = tonumber(recipe.spellID or recipe.recipeID or recipe.id)
+    if api and recipeSpellID then
+        if not recipe.itemLink and type(api.GetRecipeItemLink) == "function" then
+            local ok, value = pcall(api.GetRecipeItemLink, recipeSpellID)
+            if ok and type(value) == "string" and value ~= "" then
+                recipe.itemLink = value
+                AddLink(value)
+            end
+        end
+        if not recipe.recipeLink and type(api.GetRecipeLink) == "function" then
+            local ok, value = pcall(api.GetRecipeLink, recipeSpellID)
+            if ok and type(value) == "string" and value ~= "" then
+                recipe.recipeLink = value
+                AddLink(value)
+            end
+        end
+    end
+
+    if not recipe.itemID and type(recipe.itemLink) == "string" then
+        recipe.itemID = tonumber(recipe.itemLink:match("|Hitem:(%d+)")
+            or recipe.itemLink:match("^item:(%d+)"))
+    end
+    if recipe.itemID then AddLink("item:" .. tostring(recipe.itemID)) end
+
+    if recipeSpellID then
+        if tostring(recipe.kind or "") == "enchant" then
+            AddLink("enchant:" .. tostring(recipeSpellID))
+        end
+        AddLink("spell:" .. tostring(recipeSpellID))
+    end
+    return links
+end
+
+local function BindRecipeTooltip(button)
+    if not button or button.recipeTooltipBound then return end
+    button:EnableMouse(true)
+    button:SetScript("OnEnter", function(self)
+        if not GameTooltip or type(GameTooltip.SetHyperlink) ~= "function" then return end
+        local links = GetRecipeTooltipLinks(self.recipe)
+        if #links == 0 then return end
+
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        for _, link in ipairs(links) do
+            local ok = pcall(GameTooltip.SetHyperlink, GameTooltip, link)
+            if ok then
+                GameTooltip:Show()
+                return
+            end
+        end
+        GameTooltip:Hide()
+    end)
+    button:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    button.recipeTooltipBound = true
+end
+
+local function SetRecipeTooltip(button, recipe)
+    if not button then return end
+    BindRecipeTooltip(button)
+    button.recipe = recipe
+end
+
 local function GetCurrentProfessionCacheKey(professionKey)
     local characterKey
     if type(UnitGUID) == "function" then characterKey = UnitGUID("player") end
@@ -1012,6 +1092,12 @@ function ns:RefreshEnchantingUI()
             row.name:SetHeight(25)
             if row.name.SetMaxLines then row.name:SetMaxLines(2) end
 
+            row.tooltip = CreateFrame("Button", nil, row)
+            row.tooltip:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+            row.tooltip:SetSize(324, 82)
+            row.tooltip:SetFrameLevel(row:GetFrameLevel() + 5)
+            BindRecipeTooltip(row.tooltip)
+
             row.description = Label(row, "", "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 68, -34, 250)
             row.description:SetHeight(25)
             if row.description.SetMaxLines then row.description:SetMaxLines(2) end
@@ -1052,6 +1138,7 @@ function ns:RefreshEnchantingUI()
 
         row.name:SetText(recipe.name)
         row.description:SetText(recipe.description or "")
+        SetRecipeTooltip(row.tooltip, recipe)
         row.meta:SetText(
             tostring(recipe.category or "Recipe") .. "  ·  Skill " .. tostring(recipe.skill or "?")
         )
@@ -1586,6 +1673,12 @@ function ns:RefreshProfessionCatalogUI()
             row.detail = Label(row, "", "GameFontHighlightSmall",
                 "TOPLEFT", row, "TOPLEFT", 64, -38, 260)
 
+            row.tooltip = CreateFrame("Button", nil, row)
+            row.tooltip:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+            row.tooltip:SetSize(330, 66)
+            row.tooltip:SetFrameLevel(row:GetFrameLevel() + 5)
+            BindRecipeTooltip(row.tooltip)
+
             row.state = Label(row, "", "GameFontNormalSmall",
                 "TOPRIGHT", row, "TOPRIGHT", -12, -12, 92)
             row.state:SetJustifyH("RIGHT")
@@ -1604,7 +1697,9 @@ function ns:RefreshProfessionCatalogUI()
         end
 
         row.name:SetText(tostring(recipe.name or "Unknown recipe"))
-        row.detail:SetText("Recipe ID  " .. tostring(recipe.id or recipe.spellID or "?"))
+        row.detail:SetText("Recipe ID  " .. tostring(recipe.id or recipe.spellID or "?")
+            .. (recipe.itemID and ("  ·  Item ID  " .. tostring(recipe.itemID)) or ""))
+        SetRecipeTooltip(row.tooltip, recipe)
         if recipe.icon then
             row.icon:SetTexture(recipe.icon)
         else
