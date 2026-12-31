@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.19-alpha
+- Added manual Gold Received entry when a provider completes an accepted order, including gold/silver amounts such as 12.50.
+- Added per-order receipt values and a Total Received figure in Order History, counting only completed provider-side and local orders.
+- Added an Edit Gold action for completed history entries so receipts can be corrected or entered later.
+- Added tests for totals, customer-side exclusion, invalid amounts and failed completion synchronization.
+
 ## 0.10.18-alpha
 - Added buyer-side toast notifications for accepted, declined, completed and cancelled online orders.
 - Added a clear message when a provider is unavailable or cannot store an incoming request.

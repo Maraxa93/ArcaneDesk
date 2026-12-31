@@ -4,7 +4,7 @@
 
 A modular, community-driven service marketplace addon for **World of Warcraft: Forever**. Mage Services lets players publish profession and crafting offers, discover other providers, and manage service requests without leaving the game.
 
-<sub>Current development version: **0.10.18-alpha** · WoW Forever interface **16001** · Lua **5.1**</sub>
+<sub>Current development version: **0.10.19-alpha** · WoW Forever interface **16001** · Lua **5.1**</sub>
 
 ## Features
 
@@ -31,6 +31,7 @@ Discovery works through communication routes available to the player. It is not 
 - Synchronize **Accept**, **Decline**, **Complete**, and **Cancel** status changes between both players.
 - Notify customers when their online request is accepted, declined, completed or cancelled, including provider-unavailable responses.
 - Review pending, active, and completed or declined order history.
+- Record the actual gold received when completing provider-side orders and view the total in Order History; amounts are manually entered and are not verified by the addon.
 - Online order messages use direct addon-message whispers; both players need Mage Services installed and must be online.
 
 ### Profession and item catalogues
@@ -85,7 +86,7 @@ Run the Lua 5.1 unit tests from the repository root with:
 lua5.1 tests/run.lua
 ```
 
-The test suite covers provider-summary generation, remote-order deduplication, acknowledgement validation, reload recovery, buyer status notifications, status transitions and send-failure rollback. It complements, but does not replace, a live test with two WoW clients.
+The test suite covers provider-summary generation, remote-order deduplication, acknowledgement validation, reload recovery, buyer status notifications, gold-receipt validation and totals, status transitions and send-failure rollback. It complements, but does not replace, a live test with two WoW clients.
 
 ## Installation
 

@@ -411,6 +411,97 @@ test("failed online-order sends roll back the newly inserted order", function()
     assertEqual(#ns:GetOrders(), before)
 end)
 
+test("provider completion records actual gold and History totals only provider-side receipts", function()
+    resetDatabase()
+    ns.SendOrderStatus = function() return true end
+
+    local providerOK, providerOrder = ns:AddRemoteOrder({
+        remoteID = "gold-provider", peer = "Customer", role = "provider",
+        service = "Portal", request = "Darnassus",
+    })
+    assertTrue(providerOK)
+    assertTrue(ns:SetOrderStatus(providerOrder.id, "accepted"))
+    local saved, order = ns:SetOrderGoldReceived(providerOrder.id, "12.50")
+    assertTrue(saved)
+    assertEqual(order, providerOrder)
+    assertEqual(providerOrder.status, "completed")
+    assertEqual(providerOrder.goldReceivedHundredths, 1250)
+
+    local buyerOK, buyerOrder = ns:AddRemoteOrder({
+        remoteID = "gold-buyer", peer = "Provider", role = "buyer",
+        service = "Enchanting", request = "Enchant chest",
+    })
+    assertTrue(buyerOK)
+    assertTrue(ns:ApplyRemoteOrderStatus("Provider", "gold-buyer", "accepted"))
+    assertTrue(ns:ApplyRemoteOrderStatus("Provider", "gold-buyer", "completed"))
+    buyerOrder.goldReceivedHundredths = 999900
+    local total, recorded = ns:GetTotalGoldReceived()
+    assertEqual(total, 1250,
+        "customer-side orders must never count as gold received")
+    assertEqual(recorded, 1)
+
+    local localOK, localID = ns:CreateLocalOrder(
+        "WalkInCustomer", "Food", "Two stacks", "3g"
+    )
+    assertTrue(localOK)
+    assertTrue(ns:SetOrderStatus(localID, "accepted"))
+    local localSaved, localOrder = ns:SetOrderGoldReceived(localID, "2.75")
+    assertTrue(localSaved)
+    assertEqual(localOrder.status, "completed")
+    local totalAfterLocal, recordedAfterLocal = ns:GetTotalGoldReceived()
+    assertEqual(totalAfterLocal, 1525)
+    assertEqual(recordedAfterLocal, 2)
+end)
+
+test("gold receipt validation and failed status sync do not complete an order", function()
+    resetDatabase()
+    local canSend = true
+    ns.SendOrderStatus = function()
+        if not canSend then return false, "simulated network failure" end
+        return true
+    end
+
+    local ok, order = ns:AddRemoteOrder({
+        remoteID = "gold-validation", peer = "Customer", role = "provider",
+        service = "Portal", request = "Ironforge",
+    })
+    assertTrue(ok)
+    assertTrue(ns:SetOrderStatus(order.id, "accepted"))
+
+    local valid, reason = ns:SetOrderGoldReceived(order.id, "")
+    assertFalse(valid)
+    assertTrue(string.find(reason, "valid amount", 1, true) ~= nil)
+    assertFalse(ns:SetOrderGoldReceived(order.id, "-1"))
+    assertFalse(ns:SetOrderGoldReceived(order.id, "1.234"))
+    assertEqual(order.status, "accepted")
+    assertEqual(order.goldReceivedHundredths, nil)
+
+    canSend = false
+    local sent, sendReason = ns:SetOrderGoldReceived(order.id, "5")
+    assertFalse(sent)
+    assertEqual(order.status, "accepted",
+        "failed completion sync must leave the order accepted")
+    assertEqual(order.goldReceivedHundredths, nil)
+    assertTrue(sendReason ~= nil)
+end)
+
+test("completed order gold receipts can be corrected and total is recalculated", function()
+    resetDatabase()
+    ns.SendOrderStatus = function() return true end
+    local ok, order = ns:AddRemoteOrder({
+        remoteID = "gold-edit", peer = "Customer", role = "provider",
+        service = "Food", request = "Conjured food",
+    })
+    assertTrue(ok)
+    assertTrue(ns:SetOrderStatus(order.id, "accepted"))
+    assertTrue(ns:SetOrderGoldReceived(order.id, "10"))
+    assertEqual(ns:GetTotalGoldReceived(), 1000)
+    assertTrue(ns:SetOrderGoldReceived(order.id, "8.75"))
+    assertEqual(order.status, "completed")
+    assertEqual(order.goldReceivedHundredths, 875)
+    assertEqual(ns:GetTotalGoldReceived(), 875)
+end)
+
 test("buyers receive one notification for each valid remote order status change", function()
     resetDatabase()
     local notifications = {}

@@ -437,6 +437,20 @@ local function EditBox(parent, width, maxLetters)
     return editBox
 end
 
+local function FormatGoldReceived(hundredths)
+    hundredths = math.max(0, math.floor(tonumber(hundredths) or 0))
+    local gold = math.floor(hundredths / 100)
+    local silver = hundredths % 100
+    if gold > 0 and silver > 0 then
+        return tostring(gold) .. "g " .. tostring(silver) .. "s"
+    elseif gold > 0 then
+        return tostring(gold) .. "g"
+    elseif silver > 0 then
+        return tostring(silver) .. "s"
+    end
+    return "0g"
+end
+
 local function AddSectionDivider(parent, y)
     local line = parent:CreateTexture(nil, "ARTWORK")
     line:SetColorTexture(0.45, 0.45, 0.45, 0.35)
@@ -2830,8 +2844,13 @@ function ns:RefreshOrdersUI()
     end
 
     if self.orderCount then
-        self.orderCount:SetText(tostring(#visible) .. " shown  ·  "
-            .. tostring(pendingCount) .. " pending  ·  " .. tostring(activeCount) .. " active")
+        if filter == "history" and self.GetTotalGoldReceived then
+            local totalGold = self:GetTotalGoldReceived()
+            self.orderCount:SetText("TOTAL RECEIVED  ·  " .. FormatGoldReceived(totalGold))
+        else
+            self.orderCount:SetText(tostring(#visible) .. " shown  ·  "
+                .. tostring(pendingCount) .. " pending  ·  " .. tostring(activeCount) .. " active")
+        end
     end
 
     for filterID, button in pairs(self.orderFilters or {}) do
@@ -2909,7 +2928,19 @@ function ns:RefreshOrdersUI()
         end
         row.request:SetText(requestText)
         local priceText = tostring(order.price or "")
-        row.price:SetText(priceText ~= "" and priceText or "On request")
+        local providerSideOrder = order.remote ~= true or order.role == "provider"
+        if status == "completed" and providerSideOrder then
+            if order.goldReceivedHundredths ~= nil then
+                row.price:SetText("+" .. FormatGoldReceived(order.goldReceivedHundredths))
+                row.price:SetTextColor(COLORS.green[1], COLORS.green[2], COLORS.green[3])
+            else
+                row.price:SetText("Not recorded")
+                row.price:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+            end
+        else
+            row.price:SetText(priceText ~= "" and priceText or "On request")
+            row.price:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+        end
 
         local status = tostring(order.status or "pending")
         local statusLabels = {
@@ -2955,7 +2986,7 @@ function ns:RefreshOrdersUI()
         elseif status == "accepted" then
             row.primary:SetText("Complete")
             row.primary:SetScript("OnClick", function()
-                ns:SetOrderStatus(currentOrderID, "completed")
+                ns:ShowGoldReceiptDialog(currentOrderID)
             end)
             row.secondary:SetText("Cancel")
             row.secondary:SetScript("OnClick", function()
@@ -2963,6 +2994,12 @@ function ns:RefreshOrdersUI()
             end)
             row.primary:Show()
             row.secondary:Show()
+        elseif status == "completed" and providerSideOrder and filter == "history" then
+            row.primary:SetText("Edit Gold")
+            row.primary:SetScript("OnClick", function()
+                ns:ShowGoldReceiptDialog(currentOrderID)
+            end)
+            row.primary:Show()
         end
 
         row:ClearAllPoints()
@@ -3833,6 +3870,103 @@ function ns:ShowOrderStatusNotification(order, status, detail)
         detail = detail,
     })
 end
+
+function ns:ShowGoldReceiptDialog(orderID)
+    if InCombatLockdown and InCombatLockdown() then
+        print("|cffffaa55Mage Services:|r Gold receipts can only be entered outside combat.")
+        return false
+    end
+
+    local order
+    for _, candidate in ipairs(self:GetOrders()) do
+        if tostring(candidate.id) == tostring(orderID) then
+            order = candidate
+            break
+        end
+    end
+    if not order then return false end
+
+    local canReceiveGold = order.remote ~= true or order.role == "provider"
+    if not canReceiveGold then return false end
+    if order.status ~= "accepted" and order.status ~= "completed" then
+        return false
+    end
+
+    local frame = self.goldReceiptDialog
+    if not frame then
+        frame = CreateFrame("Frame", "MageServicesGoldReceiptDialog", UIParent)
+        frame:SetSize(430, 232)
+        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 35)
+        frame:SetFrameStrata("DIALOG")
+        frame:SetFrameLevel(160)
+        frame:SetClampedToScreen(true)
+        frame:EnableMouse(true)
+        Background(frame, COLORS.card)
+        Outline(frame, { 0.48, 0.39, 0.25, 1 })
+
+        local header = frame:CreateTexture(nil, "BORDER")
+        header:SetHeight(42)
+        header:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+        header:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
+        SetTextureColor(header, COLORS.header)
+
+        frame.title = Label(frame, "COMPLETE ORDER", "GameFontNormalLarge",
+            "TOPLEFT", frame, "TOPLEFT", 16, -14, 360)
+        frame.title:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+        frame.detail = Label(frame, "", "GameFontHighlightSmall",
+            "TOPLEFT", frame, "TOPLEFT", 16, -60, 396)
+        frame.amountLabel = Label(frame, "GOLD RECEIVED", "GameFontNormalSmall",
+            "TOPLEFT", frame, "TOPLEFT", 16, -96, 180)
+        frame.amountLabel:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+        frame.amount = EditBox(frame, 170, 16)
+        frame.amount:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -118)
+        frame.hint = Label(frame,
+            "Example: 12.50 = 12g 50s. Enter 0 if it was free or unpaid.",
+            "GameFontHighlightSmall", "TOPLEFT", frame, "TOPLEFT", 198, -126, 214)
+        frame.message = Label(frame, "", "GameFontHighlightSmall",
+            "BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 52, 396)
+        frame.message:SetTextColor(COLORS.red[1], COLORS.red[2], COLORS.red[3])
+
+        frame.confirm = Button(frame, "COMPLETE ORDER", 184, 30)
+        frame.confirm:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 12)
+        frame.confirm.background:SetColorTexture(0.13, 0.31, 0.21, 1)
+        frame.confirm.label:SetTextColor(0.84, 1, 0.88)
+        frame.cancel = Button(frame, "CANCEL", 184, 30)
+        frame.cancel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 12)
+        frame.cancel:SetScript("OnClick", function() frame:Hide() end)
+
+        local function SubmitGoldReceipt()
+            if not frame.orderID then return end
+            local ok, result = ns:SetOrderGoldReceived(frame.orderID, frame.amount:GetText())
+            if ok then
+                frame:Hide()
+            else
+                frame.message:SetText(tostring(result or "Could not save gold received."))
+                frame.message:SetTextColor(COLORS.red[1], COLORS.red[2], COLORS.red[3])
+            end
+        end
+        frame.confirm:SetScript("OnClick", SubmitGoldReceipt)
+        frame.amount:SetScript("OnEnterPressed", SubmitGoldReceipt)
+        frame.amount:SetScript("OnEscapePressed", function() frame:Hide() end)
+        self.goldReceiptDialog = frame
+    end
+
+    local isEditing = order.status == "completed"
+    frame.orderID = order.id
+    frame.title:SetText(isEditing and "UPDATE GOLD RECEIVED" or "COMPLETE ORDER")
+    frame.confirm:SetText(isEditing and "SAVE AMOUNT" or "COMPLETE ORDER")
+    frame.detail:SetText(
+        tostring(order.service or "Service") .. "  ·  "
+        .. tostring(order.buyer or order.peerDisplay or order.peer or "Customer")
+        .. "  ·  " .. tostring(order.request or "")
+    )
+    frame.amount:SetText(order.goldReceivedHundredths ~= nil
+        and string.format("%.2f", (tonumber(order.goldReceivedHundredths) or 0) / 100) or "")
+    frame.message:SetText("")
+    frame:Show()
+    return true
+end
+
 
 SLASH_MAGESERVICES1 = "/mageservices"
 SLASH_MAGESERVICES2 = "/msvc"

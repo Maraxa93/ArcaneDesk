@@ -15,6 +15,25 @@ local function NormalizeOrderPlayer(name)
     return string.lower(name)
 end
 
+local function ParseGoldReceived(value)
+    if type(value) ~= "string" and type(value) ~= "number" then return nil end
+    value = tostring(value):match("^%s*(.-)%s*$") or ""
+    local whole, fraction = value:match("^(%d+)%.?(%d*)$")
+    if not whole or #fraction > 2 then return nil end
+
+    local gold = tonumber(whole)
+    if not gold then return nil end
+    if fraction == "" then
+        fraction = "00"
+    elseif #fraction == 1 then
+        fraction = fraction .. "0"
+    end
+
+    local hundredths = (gold * 100) + (tonumber(fraction) or 0)
+    if hundredths < 0 or hundredths > 2147483647 then return nil end
+    return math.floor(hundredths)
+end
+
 function ns:InitializeDatabase()
     MageServicesDB = type(MageServicesDB) == "table" and MageServicesDB or {}
     local profile = EnsureTable(MageServicesDB, "profile")
@@ -291,6 +310,53 @@ function ns:SetOrderStatus(orderID, status)
         end
     end
     return false
+end
+
+function ns:SetOrderGoldReceived(orderID, goldValue)
+    local amount = ParseGoldReceived(goldValue)
+    if amount == nil then
+        return false, "Enter a valid amount in gold (for example 12 or 12.50). Use 0 if no gold was received."
+    end
+
+    for _, order in ipairs(self:GetOrders()) do
+        if tostring(order.id) == tostring(orderID) then
+            local canReceiveGold = order.remote ~= true or order.role == "provider"
+            if not canReceiveGold then
+                return false, "Gold received can only be recorded on the provider's order."
+            end
+            if order.status ~= "accepted" and order.status ~= "completed" then
+                return false, "Only accepted or completed orders can record gold received."
+            end
+
+            -- Completing a remote order must be synchronized before recording its receipt.
+            if order.status == "accepted" then
+                local completed = self:SetOrderStatus(order.id, "completed")
+                if not completed then
+                    return false, "Could not complete the order. The status was not changed."
+                end
+            end
+
+            order.goldReceivedHundredths = amount
+            order.goldReceivedUpdatedAt = type(time) == "function" and time() or order.updatedAt or order.createdAt
+            if self.RefreshUI then self:RefreshUI() end
+            return true, order
+        end
+    end
+    return false, "Order was not found."
+end
+
+function ns:GetTotalGoldReceived()
+    local total, recordedOrders = 0, 0
+    for _, order in ipairs(self:GetOrders()) do
+        local providerSide = order.remote ~= true or order.role == "provider"
+        local amount = tonumber(order.goldReceivedHundredths)
+        if providerSide and order.status == "completed"
+            and amount and amount >= 0 then
+            total = total + math.floor(amount)
+            recordedOrders = recordedOrders + 1
+        end
+    end
+    return total, recordedOrders
 end
 
 function ns:GetProfessionServiceConfig(professionKey)
