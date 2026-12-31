@@ -1,10 +1,10 @@
 local addonName, ns = ...
-ns = ns or _G.MageServices or {}
-_G.MageServices = ns
+ns = ns or _G.ArcaneDesk or {}
+_G.ArcaneDesk = ns
 
 local PREFIX = "MAGESVC"
 local TIMEOUT_SECONDS = 15
-local CHANNEL_TEST_NAME = "MageServicesTest"
+local CHANNEL_TEST_NAME = "ArcaneDeskTest"
 
 ns.Protocol = {
     prefix = PREFIX,
@@ -13,7 +13,7 @@ ns.Protocol = {
 }
 
 local function Print(message)
-    local line = "|cffd9b46aMage Services:|r " .. tostring(message)
+    local line = "|cffd9b46aArcaneDesk:|r " .. tostring(message)
     if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
         DEFAULT_CHAT_FRAME:AddMessage(line)
     else
@@ -723,7 +723,7 @@ function ns:StartProviderDiscovery(chatType, target)
     end
 
     local label = chatType == "WHISPER" and ("Whisper to " .. target) or chatType
-    self.discoveryStatus = "Scanning " .. label .. " for Mage Services providers..."
+    self.discoveryStatus = "Scanning " .. label .. " for ArcaneDesk providers..."
     Print("Provider scan sent through " .. label .. ". Listening for responses for 10 seconds.")
     if self.RefreshProviderDiscoveryUI then self:RefreshProviderDiscoveryUI() end
 
@@ -736,7 +736,7 @@ function ns:StartProviderDiscovery(chatType, target)
                 local count = pending.responses or 0
                 self.discoveryStatus = count > 0
                     and (tostring(count) .. " provider(s) found via " .. label .. ".")
-                    or ("Scan finished. No Mage Services providers answered via " .. label .. ".")
+                    or ("Scan finished. No ArcaneDesk providers answered via " .. label .. ".")
                 if self.RefreshProviderDiscoveryUI then self:RefreshProviderDiscoveryUI() end
             end
         end)
@@ -759,7 +759,7 @@ function ns:TestCommunication(target)
 
     target = type(target) == "string" and (target:match("^%s*(.-)%s*$") or "") or ""
     if target == "" then
-        Print("Usage: /msvc test CharacterName")
+        Print("Usage: /ad test CharacterName")
         return
     end
 
@@ -790,7 +790,7 @@ function ns:TestCommunication(target)
                 and ns.pendingCommunicationTests[targetKey]
             if pending and pending.token == token then
                 ns.pendingCommunicationTests[targetKey] = nil
-                Print("|cffffbb55No reply received from " .. target .. ".|r Check that they have Mage Services enabled and are online.")
+                Print("|cffffbb55No reply received from " .. target .. ".|r Check that they have ArcaneDesk enabled and are online.")
             end
         end)
     end
@@ -852,7 +852,7 @@ function ns:TestChannelCommunication()
             return
         end
 
-        Print("Custom-channel test broadcast sent. Other Mage Services users in the same channel will reply automatically.")
+        Print("Custom-channel test broadcast sent. Other ArcaneDesk users in the same channel will reply automatically.")
         if C_Timer and type(C_Timer.After) == "function" then
             C_Timer.After(TIMEOUT_SECONDS, function()
                 local pending = ns.pendingChannelTests and ns.pendingChannelTests[token]
@@ -860,7 +860,7 @@ function ns:TestChannelCommunication()
                 ns.pendingChannelTests[token] = nil
                 if (pending.responseCount or 0) > 0 then
                     Print("|cff55dd88CUSTOM CHANNEL WORKS:|r received " .. tostring(pending.responseCount)
-                        .. " reply/replies from other Mage Services client(s).")
+                        .. " reply/replies from other ArcaneDesk client(s).")
                 else
                     Print("|cffffbb55No custom-channel replies received.|r The send call was accepted, but delivery to another client was not confirmed.")
                 end
