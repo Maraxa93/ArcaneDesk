@@ -34,7 +34,7 @@ function ns:InitializeDatabase()
     end
     profile.services = services
 
-    -- Preserve user selections and prices as new catalogue entries are added.
+    -- Preserve existing item offers and prices when the catalogue expands.
     local oldCatalog = EnsureTable(profile, "catalog")
     local catalog = {}
     for category, definitions in pairs(self.Catalogs or {}) do
@@ -54,6 +54,8 @@ function ns:InitializeDatabase()
         catalog[category] = categorySettings
     end
     profile.catalog = catalog
+
+    EnsureTable(profile, "enchantingOffers")
     EnsureTable(profile, "settings")
 end
 
@@ -103,7 +105,6 @@ function ns:SetCatalogItemEnabled(category, itemKey, enabled)
     if not config then return end
     config.enabled = enabled == true
 
-    -- Offering an item also activates its parent service category.
     if enabled then
         local parentService = (category == "food" or category == "water") and "foodWater"
             or (category == "portals" and "portals" or nil)
@@ -120,6 +121,26 @@ function ns:SetCatalogItemPrice(category, itemKey, price)
     if not config then return end
     if type(price) ~= "string" then price = "" end
     config.price = price:match("^%s*(.-)%s*$") or ""
+    self:RefreshUI()
+end
+
+function ns:GetEnchantingOffer(recipeKey)
+    local offers = self:GetProfile().enchantingOffers
+    local key = tostring(recipeKey)
+    if type(offers[key]) ~= "table" then
+        offers[key] = { enabled = false, price = "" }
+    end
+    return offers[key]
+end
+
+function ns:SetEnchantingOfferEnabled(recipeKey, enabled)
+    self:GetEnchantingOffer(recipeKey).enabled = enabled == true
+    self:RefreshUI()
+end
+
+function ns:SetEnchantingOfferPrice(recipeKey, price)
+    if type(price) ~= "string" then price = "" end
+    self:GetEnchantingOffer(recipeKey).price = price:match("^%s*(.-)%s*$") or ""
     self:RefreshUI()
 end
 
