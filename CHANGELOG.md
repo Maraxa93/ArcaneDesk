@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.7.0-alpha
-- Replaced font-based provider and service status bullets with colored circle textures.
+- Replaced font-based provider and service status bullets with colored circular textures masked by the built-in WoW portrait mask.
 - Added a persistent local Orders inbox with manually entered customer requests.
 - Added Pending, Accepted, and History order filters and Accept, Decline, Complete, and Cancel actions.
 - Persisted local order records in SavedVariables and guarded status transitions.
