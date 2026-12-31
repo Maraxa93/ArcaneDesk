@@ -3,7 +3,7 @@ ns = ns or {}
 _G.MageServices = ns
 
 ns.addonName = addonName
-ns.VERSION = "0.8.1-alpha"
+ns.VERSION = "0.8.2-alpha"
 
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
