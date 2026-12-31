@@ -2929,7 +2929,7 @@ function ns:RefreshOrdersUI()
         row.request:SetText(requestText)
         local priceText = tostring(order.price or "")
         local providerSideOrder = order.remote ~= true or order.role == "provider"
-        if status == "completed" and providerSideOrder then
+        if order.status == "completed" and providerSideOrder then
             if order.goldReceivedHundredths ~= nil then
                 row.price:SetText("+" .. FormatGoldReceived(order.goldReceivedHundredths))
                 row.price:SetTextColor(COLORS.green[1], COLORS.green[2], COLORS.green[3])
