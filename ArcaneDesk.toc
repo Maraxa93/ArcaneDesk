@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: ArcaneDesk
+## Notes: Universal mage service marketplace for WoW Forever
+## Author: Maraxa93
+## Version: 0.10.25-alpha
+## IconTexture: Interface\AddOns\ArcaneDesk\assets\Mage-Services-Icon
+## SavedVariables: ArcaneDeskDB
+
+Core.lua
+Database.lua
+Communication.lua
+Localization/enUS.lua
+Modules/FoodWater.lua
+Modules/Portals.lua
+Modules/Enchanting.lua
+EnchantDatabase.lua
+SpellScanner.lua
+UI/MainFrame.lua
