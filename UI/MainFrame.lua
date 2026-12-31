@@ -2893,6 +2893,14 @@ function ns:RefreshOrdersUI()
     end
     local historyOffset = (filter == "history") and 34 or 0
 
+    -- Keep the empty state below the History period buttons instead of
+    -- allowing its top border to run through the buttons.
+    if self.ordersEmptyPanel then
+        self.ordersEmptyPanel:ClearAllPoints()
+        self.ordersEmptyPanel:SetPoint("TOPLEFT", self.ordersChild, "TOPLEFT",
+            70, -24 - historyOffset)
+    end
+
     for filterID, button in pairs(self.orderFilters or {}) do
         button:SetActive(filterID == filter, true)
     end
@@ -2905,7 +2913,7 @@ function ns:RefreshOrdersUI()
             or filter == "history" and "Try another time period to view more completed, declined or cancelled orders."
             or "New online or local requests waiting for your response will appear here. Accept a request to move it into Accepted.")
         self.ordersEmptyPanel:Show()
-        self.ordersChild:SetHeight(184)
+        self.ordersChild:SetHeight(184 + historyOffset)
     else
         self.ordersEmptyPanel:Hide()
         self.ordersChild:SetHeight(math.max(48, (#visible * 88) + 8 + historyOffset))
