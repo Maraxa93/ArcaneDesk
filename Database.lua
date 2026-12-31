@@ -62,6 +62,8 @@ function ns:InitializeDatabase()
     EnsureTable(profile, "enchantingOffers")
     EnsureTable(profile, "settings")
     EnsureTable(profile, "orders")
+    EnsureTable(profile, "professionServices")
+    EnsureTable(profile, "professionRecipeCache")
 end
 
 function ns:GetOrders()
@@ -145,6 +147,31 @@ function ns:SetOrderStatus(orderID, status)
         end
     end
     return false
+end
+
+function ns:GetProfessionServiceConfig(professionKey)
+    local services = self:GetProfile().professionServices
+    local key = tostring(professionKey or "")
+    if key == "" then return nil end
+    if type(services[key]) ~= "table" then
+        services[key] = { enabled = false, price = "" }
+    end
+    return services[key]
+end
+
+function ns:SetProfessionServiceEnabled(professionKey, enabled)
+    local config = self:GetProfessionServiceConfig(professionKey)
+    if not config then return end
+    config.enabled = enabled == true
+    self:RefreshUI()
+end
+
+function ns:SetProfessionServicePrice(professionKey, price)
+    local config = self:GetProfessionServiceConfig(professionKey)
+    if not config then return end
+    if type(price) ~= "string" then price = "" end
+    config.price = price:match("^%s*(.-)%s*$") or ""
+    self:RefreshUI()
 end
 
 function ns:GetProfile()
