@@ -1108,6 +1108,11 @@ function ns:ScanSpellbook()
             water = {},
             portals = {},
         },
+        catalogSpellIDs = {
+            food = {},
+            water = {},
+            portals = {},
+        },
         counts = {
             food = 0,
             water = 0,
@@ -1168,6 +1173,7 @@ function ns:ScanSpellbook()
                         local catalogKey = rank and FOOD_KEYS_BY_RANK[rank]
                         if catalogKey then
                             result.knownCatalog.food[catalogKey] = true
+                            result.catalogSpellIDs.food[catalogKey] = spellID
                         end
                     elseif nameLower:find("conjure water", 1, true) then
                         category = "water"
@@ -1176,6 +1182,7 @@ function ns:ScanSpellbook()
                         local catalogKey = rank and WATER_KEYS_BY_RANK[rank]
                         if catalogKey then
                             result.knownCatalog.water[catalogKey] = true
+                            result.catalogSpellIDs.water[catalogKey] = spellID
                         end
                     elseif nameLower:match("^portal:") then
                         category = "portals"
@@ -1184,12 +1191,17 @@ function ns:ScanSpellbook()
                         local catalogKey = destination and PORTAL_KEYS[NormalizeKey(destination)]
                         if catalogKey then
                             result.knownCatalog.portals[catalogKey] = true
+                            result.catalogSpellIDs.portals[catalogKey] = spellID
                         end
                     end
 
                     if category then
                         table.insert(result.relevantSpells, {
                             category = category,
+                            catalogKey = category == "food" and (ParseRank(subName) and FOOD_KEYS_BY_RANK[ParseRank(subName)])
+                                or category == "water" and (ParseRank(subName) and WATER_KEYS_BY_RANK[ParseRank(subName)])
+                                or category == "portals" and (name:match("^[Pp]ortal:%s*(.+)$")
+                                    and PORTAL_KEYS[NormalizeKey(name:match("^[Pp]ortal:%s*(.+)$"))]),
                             name = name,
                             subName = subName,
                             spellID = spellID,
