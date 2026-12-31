@@ -86,9 +86,9 @@ local function Button(parent, text, width, height)
     button.activeBottom:Hide()
 
     button.label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    button.label:SetPoint("LEFT", button, "LEFT", 13, 0)
-    button.label:SetPoint("RIGHT", button, "RIGHT", -28, 0)
-    button.label:SetJustifyH("LEFT")
+    button.label:SetPoint("LEFT", button, "LEFT", 10, 0)
+    button.label:SetPoint("RIGHT", button, "RIGHT", -10, 0)
+    button.label:SetJustifyH("CENTER")
     button.label:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
 
     function button:SetText(value)
@@ -877,7 +877,7 @@ function ns:CreateMainFrame()
     frame:SetMovable(true)
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
-    frame:SetClampedToScreen(true)
+    frame:SetClampedToScreen(false)
 
     Background(frame, COLORS.window)
 
@@ -1007,6 +1007,10 @@ function ns:CreateMainFrame()
     for index, tab in ipairs(tabs) do
         local button = Button(sidebar, tab.label, 144, 36)
         button:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 9, -42 - ((index - 1) * 43))
+        button.label:ClearAllPoints()
+        button.label:SetPoint("LEFT", button, "LEFT", 14, 0)
+        button.label:SetPoint("RIGHT", button, "RIGHT", -30, 0)
+        button.label:SetJustifyH("LEFT")
         local tabID = tab.id
         button:SetText(tab.label)
         button:SetScript("OnClick", function() self:ShowTab(tabID) end)
