@@ -1546,7 +1546,17 @@ function ns:CreateProviderPage(parent)
     Label(page, "Build the profile customers will see when provider discovery is enabled.",
         "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 650)
 
-    local editor = CreatePanel(page, 330, 420, 8, -66, COLORS.card)
+    local providerScroll, providerContent = CreateScrollArea(page, -66, -28)
+    providerScroll:EnableMouseWheel(true)
+    providerScroll:SetScript("OnMouseWheel", function(self, delta)
+        local step = math.max(40, (self:GetHeight() or 200) * 0.2)
+        local current = self:GetVerticalScroll() or 0
+        local maximum = self:GetVerticalScrollRange() or 0
+        self:SetVerticalScroll(math.max(0, math.min(maximum, current - (delta * step))))
+    end)
+    providerContent:SetSize(720, 520)
+
+    local editor = CreatePanel(providerContent, 330, 420, 8, -8, COLORS.card)
     local editorAccent = editor:CreateTexture(nil, "ARTWORK")
     editorAccent:SetHeight(2)
     editorAccent:SetPoint("TOPLEFT", editor, "TOPLEFT", 1, -1)
@@ -1617,7 +1627,7 @@ function ns:CreateProviderPage(parent)
     Label(editor, "Your profile is shared when a group, guild or direct scan reaches this character.",
         "GameFontHighlightSmall", "BOTTOMLEFT", editor, "BOTTOMLEFT", 16, 18, 290)
 
-    local preview = CreatePanel(page, 350, 500, 354, -66, COLORS.panel)
+    local preview = CreatePanel(providerContent, 350, 500, 354, -8, COLORS.panel)
     local previewAccent = preview:CreateTexture(nil, "ARTWORK")
     previewAccent:SetHeight(2)
     previewAccent:SetPoint("TOPLEFT", preview, "TOPLEFT", 1, -1)
@@ -1689,12 +1699,55 @@ function ns:CreateProviderPage(parent)
         local rowSpacing = 48
         local lastRowBottom = visibleServiceCount > 0
             and (224 + ((visibleServiceCount - 1) * rowSpacing) + rowHeight) or 224
-        -- Leave room for the profession summary, divider and footer below the last service row.
-        local requiredHeight = lastRowBottom + 154
-        local availableHeight = math.max(0, (page:GetHeight() or 0) - 80)
-        local panelHeight = math.max(500, requiredHeight, availableHeight)
-        editor:SetHeight(panelHeight)
-        preview:SetHeight(panelHeight)
+        -- The preview keeps enough height for all services, profession notes and footer.
+        -- Short windows scroll this content instead of allowing it to escape the main frame.
+        local previewHeight = math.max(420, lastRowBottom + 154)
+        local editorHeight = 420
+
+        local pageWidth = page:GetWidth() or 760
+        local availableWidth = math.max(330, pageWidth - 48)
+        local stacked = availableWidth < 720
+        local contentWidth = stacked and availableWidth or math.max(720, availableWidth)
+        providerContent:SetWidth(contentWidth)
+
+        local editorWidth = stacked and math.max(314, availableWidth - 16) or 330
+        local previewWidth = stacked and math.max(314, availableWidth - 16) or 350
+        editor:ClearAllPoints()
+        preview:ClearAllPoints()
+        editor:SetSize(editorWidth, editorHeight)
+        preview:SetSize(previewWidth, previewHeight)
+
+        if stacked then
+            editor:SetPoint("TOPLEFT", providerContent, "TOPLEFT", 8, -8)
+            preview:SetPoint("TOPLEFT", providerContent, "TOPLEFT", 8, -(editorHeight + 24))
+        else
+            editor:SetPoint("TOPLEFT", providerContent, "TOPLEFT", 8, -8)
+            preview:SetPoint("TOPLEFT", providerContent, "TOPLEFT", 354, -8)
+        end
+
+        local rowWidth = math.max(286, previewWidth - 32)
+        for _, row in pairs(previewRows) do
+            row.frame:SetWidth(rowWidth)
+            row.name:SetWidth(math.max(150, rowWidth - 125))
+            row.price:SetWidth(115)
+        end
+        previewName:SetWidth(math.max(240, previewWidth - 32))
+        previewStatus:SetWidth(math.max(220, previewWidth - 54))
+        previewNote:SetWidth(math.max(240, previewWidth - 32))
+        previewProfessions:SetWidth(math.max(240, previewWidth - 32))
+        previewFooter:SetWidth(math.max(240, previewWidth - 32))
+
+        local contentHeight
+        if stacked then
+            contentHeight = editorHeight + 24 + previewHeight + 16
+        else
+            contentHeight = math.max(editorHeight, previewHeight) + 16
+        end
+        providerContent:SetHeight(contentHeight)
+
+        local current = providerScroll:GetVerticalScroll() or 0
+        local maximum = providerScroll:GetVerticalScrollRange() or 0
+        providerScroll:SetVerticalScroll(math.max(0, math.min(current, maximum)))
     end
 
     page:SetScript("OnSizeChanged", function()
