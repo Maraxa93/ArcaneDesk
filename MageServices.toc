@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: Mage Services
+## Notes: Universal Mage Services marketplace for WoW Forever
+## Author: Maraxa93
+## Version: 0.1.0-alpha
+## SavedVariables: MageServicesDB
+
+Core.lua
+Database.lua
+Communication.lua
+UI/MainFrame.lua
+Modules/FoodWater.lua
+Modules/Portals.lua
+Modules/Enchanting.lua
+Localization/enUS.lua
