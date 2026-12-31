@@ -3,7 +3,7 @@ ns = ns or {}
 _G.ArcaneDesk = ns
 
 ns.addonName = addonName
-ns.VERSION = "0.10.22-alpha"
+ns.VERSION = "0.10.25-alpha"
 
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
