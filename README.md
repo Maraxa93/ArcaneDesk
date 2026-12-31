@@ -1,114 +1,100 @@
 # Mage Services
 
-**A service marketplace addon for World of Warcraft: Forever.**
+A modular, community-driven service marketplace addon for **World of Warcraft: Forever**. Mage Services lets players publish profession and crafting offers, discover other providers, and manage service requests without leaving the game.
 
-Mage Services helps players advertise in-game services, discover other providers, manage customer requests, and keep track of orders — all from an in-game interface.
+<sub>Current development version: **0.10.1-alpha** · WoW Forever interface **16001** · Lua **5.1**</sub>
 
-> **Current release: 0.10.1-alpha**  
-> This project is in active alpha development. Features and communication routes may change as they are tested on WoW Forever.
+## Features
 
-[![Version](https://img.shields.io/badge/version-0.10.1--alpha-c89b58)](https://github.com/Maraxa93/MageServices)
-[![Client](https://img.shields.io/badge/client-WoW%20Forever-7656a8)](https://github.com/Maraxa93/MageServices)
-[![Lua](https://img.shields.io/badge/Lua-5.1-blue)](https://www.lua.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+### Provider profiles and services
+- Set your provider status to **Available**, **Busy**, or **Offline**.
+- Configure a public display name and provider note.
+- Publish enabled services, profession services, catalogue items, and recipe offers with optional price text.
+- Keep provider settings and offers in the character's SavedVariables.
 
-## What it does
+### Provider Discovery
+- Scan players through **Guild**, **Party**, **Raid**, and **Instance Chat** addon-message routes.
+- Search a specific player directly through **Whisper**.
+- Receive provider summaries with status, display name, note, learned professions, and active offers.
+- View discovered providers and their current availability.
+- Provider heartbeat checks refresh availability and mark previously discovered providers offline when they stop responding.
 
-Mage Services brings provider profiles, service listings, discovery and order management together in one addon.
+Discovery works through communication routes available to the player. It is not yet a server-wide directory: players must be reachable through a supported route, or be searched directly.
 
-### Provider profiles and service listings
-- Set a public display name, provider note and availability status: **Available**, **Busy** or **Offline**.
-- Advertise Mage services, learned professions and supported catalogue items.
-- Configure prices for individual services and offers.
-- Preview the information other players receive when they discover your provider profile.
+### Online and local orders
+- Create local orders for requests handled in person.
+- Send online service requests directly to a discovered provider.
+- Receive incoming online orders in the provider's Orders inbox.
+- Synchronize **Accept**, **Decline**, **Complete**, and **Cancel** status changes between both players.
+- Review pending, active, and completed or declined order history.
+- Online order messages use direct addon-message whispers; both players need Mage Services installed and must be online.
 
-### Provider discovery
-- Scan your **Guild**, **Party**, **Raid** or **Instance** group for Mage Services providers.
-- Search for a specific player with a direct **Whisper** scan.
-- Review a discovered provider's status, professions, note and advertised offers.
-- Use a discovered provider's entry to start an online service request.
-- Provider results are session-based; they are not a permanent server-wide directory.
+### Profession and item catalogues
+- Detect learned professions and inspect available recipe data.
+- Configure profession services and prices.
+- Browse the Food, Water, and Portal catalogues.
+- Use secure **Make** buttons for supported learned spells. Casting remains a player action; the addon does not cast automatically.
 
-### Online orders
-- Send service requests directly to another discovered provider.
-- Receive incoming requests in the Orders workspace.
-- Providers can **Accept**, **Decline**, **Complete** or **Cancel** requests.
-- Customers can cancel their own pending or accepted requests.
-- Order receipt and status changes are synchronized between the two clients over direct addon-message whispers.
-- Existing local/manual orders remain available alongside online orders.
+### Enchanting
+- Includes a local reference catalogue of **226 Forever Enchanting recipes** for client build `1.60.1.71619`, covering skill levels 1–300.
+- Compare the local catalogue against recipes learned by the character.
+- Filter **Known**, **Missing**, and **All** recipes.
+- Search by recipe name, effect text, category, recipe ID, or spell ID.
+- View recipe/effect details and configure offers and price text for recipes detected as learned.
 
-### Professions and item catalogue
-- Detect learned professions and scan profession skill and recipe data exposed by the client.
-- Browse cached profession recipes with Known, Missing and All views where supported.
-- Configure individual profession and recipe offers.
-- Manage the Enchanting reference catalogue, including recipe search and learned-recipe comparison.
-- Browse Mage Food, Water and Portal catalogue entries.
-- Use secure **Make** buttons for supported learned Mage spells. The addon does not cast spells automatically.
+## Communication test
 
-## Communication and discovery limits
-
-The current discovery implementation uses WoW addon-message routes for Guild, Party, Raid, Instance and direct Whisper scans. A scan can only find clients reachable through the selected route.
-
-A **custom-channel communication diagnostic** is included in 0.10.1-alpha:
+Version 0.10.1-alpha adds an experimental custom-channel communication diagnostic:
 
 ```text
 /msvc channeltest
 ```
 
-It attempts to join a temporary channel named `MageServicesTest`, broadcasts a test ping and waits for replies from other Mage Services clients in that same channel. This is a diagnostic only. **A server-wide public provider directory is not enabled yet**; custom-channel delivery must first be confirmed on live WoW Forever clients.
+Run it on two online clients that both have Mage Services installed. The test joins a temporary channel named `MageServicesTest`, broadcasts a probe, and automatically replies to probes from other Mage Services clients in that channel.
 
-## Installation
-
-1. Download the [latest Mage Services ZIP](https://github.com/Maraxa93/MageServices/archive/refs/heads/main.zip).
-2. Extract the archive.
-3. Place the `MageServices` folder in your WoW Forever client's `Interface/AddOns` directory.
-4. Make sure `MageServices.toc` is directly inside the `MageServices` folder.
-5. Enable **Mage Services** in the AddOns list and reload the UI with `/reload`.
-
-Open or close the addon with:
-
-```text
-/msvc
-```
+This is only a diagnostic. Custom-channel delivery has not yet been confirmed across WoW Forever clients, and it does **not** provide a global player directory. Existing Guild, Group, Instance, and direct Whisper discovery remain separate.
 
 ## Commands
 
 | Command | Description |
 |---|---|
-| `/msvc` | Open or close Mage Services |
-| `/msvc reset` | Reset the main window to the center of the screen |
+| `/msvc` or `/mageservices` | Open or close the addon |
+| `/msvc reset` | Reset the main window position |
 | `/msvc test CharacterName` | Test direct addon-message communication with a player |
-| `/msvc channeltest` | Test addon-message communication through the temporary custom channel |
+| `/msvc channeltest` | Test custom-channel addon-message communication |
 | `/msvc help` | Show available commands |
 
 ## Compatibility
 
-- **Game:** World of Warcraft: Forever
+- **Game:** WoW Forever
 - **Interface:** `16001`
-- **Tested client build:** `1.60.1.71619`
+- **Reported client build:** `1.60.1.71619`
 - **Lua:** `5.1`
 
-The addon uses the modern UI and API family exposed by the Forever client. Compatibility with other WoW clients or interface builds is not guaranteed.
+The addon targets Forever's modern Mainline-style UI and API family. Some communication features depend on the routes and APIs enabled by the server/client build.
 
-## Data and privacy notes
+## Installation
 
-- Provider settings, offers, recipe caches and order history are stored locally using SavedVariables.
-- Discovery results are held for the current session.
-- Online order and provider communication use WoW addon messages; the addon does not use an external account or web service.
-- Advertised prices are informational. Mage Services does not collect gold, initiate trades or complete transactions for players.
-- The addon does not automatically cast spells or perform protected actions.
+1. Download the latest ZIP from the [Mage Services repository](https://github.com/Maraxa93/MageServices).
+2. Extract the `MageServices` folder into `Interface/AddOns`.
+3. Make sure `MageServices.toc` is directly inside the `MageServices` folder.
+4. Restart the game or type `/reload`.
+5. Enable **Mage Services** in the AddOns list and type `/msvc`.
 
-## Development
+## Important notes and current limitations
 
-Mage Services is being developed and tested in small alpha releases. The [changelog](CHANGELOG.md) records changes between versions. Lua syntax is checked with GitHub Actions; in-game behavior still requires testing on WoW Forever clients.
-
-Feedback, bug reports and feature suggestions are welcome through [GitHub Issues](https://github.com/Maraxa93/MageServices/issues).
+- Mage Services is an **alpha** project. Features should be tested in-game before relying on them.
+- There is no central server or persistent global registry of addon users. Discovery currently uses in-game addon-message routes.
+- The custom-channel diagnostic is experimental; a successful local send does not by itself prove that another client received it.
+- Prices are descriptive text only. The addon does not collect gold, initiate trades, or process payments.
+- Online order status is synchronized directly between the two clients; it is not backed by a central service.
+- Portal and crafting offers should only be enabled for services and recipes the character can actually provide.
 
 ## Data references
 
-- [WoW Forever Enchanting reference](https://wowforevertalents.com/professions/enchanting/)
+- [Forever Enchanting catalogue](https://wowforevertalents.com/professions/enchanting/)
 - [CraftPath Forever Enchanting data](https://github.com/GYPM4H/CraftPath)
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).
