@@ -11,7 +11,6 @@ end
 
 function ns:InitializeDatabase()
     MageServicesDB = type(MageServicesDB) == "table" and MageServicesDB or {}
-
     local profile = EnsureTable(MageServicesDB, "profile")
     local oldProviderEnabled = profile.enabled == true
 
@@ -30,15 +29,12 @@ function ns:InitializeDatabase()
                 price = type(oldValue.price) == "string" and oldValue.price or "",
             }
         else
-            services[serviceId] = {
-                enabled = oldValue == true,
-                price = "",
-            }
+            services[serviceId] = { enabled = oldValue == true, price = "" }
         end
     end
     profile.services = services
 
-    -- Preserve user selections and prices as new catalog entries are added.
+    -- Preserve user selections and prices as new catalogue entries are added.
     local oldCatalog = EnsureTable(profile, "catalog")
     local catalog = {}
     for category, definitions in pairs(self.Catalogs or {}) do
@@ -58,7 +54,6 @@ function ns:InitializeDatabase()
         catalog[category] = categorySettings
     end
     profile.catalog = catalog
-
     EnsureTable(profile, "settings")
 end
 
@@ -102,10 +97,20 @@ function ns:SetServicePrice(serviceId, price)
 end
 
 function ns:SetCatalogItemEnabled(category, itemKey, enabled)
-    local group = self:GetProfile().catalog[category]
+    local profile = self:GetProfile()
+    local group = profile.catalog[category]
     local config = group and group[itemKey]
     if not config then return end
     config.enabled = enabled == true
+
+    -- Offering an item also activates its parent service category.
+    if enabled then
+        local parentService = (category == "food" or category == "water") and "foodWater"
+            or (category == "portals" and "portals" or nil)
+        if parentService and profile.services[parentService] then
+            profile.services[parentService].enabled = true
+        end
+    end
     self:RefreshUI()
 end
 
@@ -120,7 +125,5 @@ end
 
 function ns:Initialize()
     self:InitializeDatabase()
-    if self.CreateMainFrame then
-        self:CreateMainFrame()
-    end
+    if self.CreateMainFrame then self:CreateMainFrame() end
 end
