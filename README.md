@@ -1,6 +1,6 @@
 # Mage Services
 
-![Mage Services logo](assets/Mage-Services-Vector.svg)
+![Mage Services icon](assets/Mage-Services-Icon.svg)
 
 A modular, community-driven service marketplace addon for **World of Warcraft: Forever**. Mage Services lets players publish profession and crafting offers, discover other providers, and manage service requests without leaving the game.
 

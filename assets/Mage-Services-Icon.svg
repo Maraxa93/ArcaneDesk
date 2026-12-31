@@ -1,43 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Mage Services icon</title>
+  <desc id="desc">A minimalist open book framing a gold letter M, with three stars above it on a dark charcoal background.</desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#17253a"/>
-      <stop offset="0.55" stop-color="#0b1423"/>
-      <stop offset="1" stop-color="#080e19"/>
+    <linearGradient id="gold" x1="0" y1="0" x2="0.18" y2="1">
+      <stop offset="0" stop-color="#ffe1a0"/>
+      <stop offset="0.48" stop-color="#e8bd78"/>
+      <stop offset="1" stop-color="#9f6538"/>
     </linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="0.9" y2="1">
-      <stop offset="0" stop-color="#fff0b5"/>
-      <stop offset="0.32" stop-color="#dfb75f"/>
-      <stop offset="0.72" stop-color="#a8742e"/>
-      <stop offset="1" stop-color="#f2d58b"/>
+    <linearGradient id="goldLite" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe9b8"/>
+      <stop offset="1" stop-color="#c28b54"/>
     </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="48%" r="52%">
-      <stop offset="0" stop-color="#245b8b" stop-opacity="0.32"/>
-      <stop offset="1" stop-color="#245b8b" stop-opacity="0"/>
-    </radialGradient>
-    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="10" result="blur"/>
-      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
   </defs>
-  <rect width="1024" height="1024" rx="120" fill="url(#bg)"/>
-  <rect x="24" y="24" width="976" height="976" rx="102" fill="none" stroke="#d3a958" stroke-opacity="0.42" stroke-width="3"/>
-  <circle cx="512" cy="500" r="418" fill="url(#glow)"/>
-  <circle cx="512" cy="500" r="390" fill="none" stroke="url(#gold)" stroke-width="8" stroke-opacity="0.78"/>
-  <circle cx="512" cy="500" r="365" fill="none" stroke="#d5aa58" stroke-width="2" stroke-opacity="0.32" stroke-dasharray="4 18"/>
-  <path d="M512 104 C530 160 548 178 604 196 C548 214 530 232 512 288 C494 232 476 214 420 196 C476 178 494 160 512 104Z" fill="url(#gold)" filter="url(#softGlow)"/>
-  <circle cx="512" cy="196" r="8" fill="#fff2c7"/>
-  <path d="M260 660 L260 328 Q260 294 285 322 L512 586 L739 322 Q764 294 764 328 L764 660" fill="none" stroke="#704b20" stroke-width="58" stroke-linecap="round" stroke-linejoin="round" opacity="0.45" transform="translate(0 12)"/>
-  <path d="M260 660 L260 328 Q260 294 285 322 L512 586 L739 322 Q764 294 764 328 L764 660" fill="none" stroke="url(#gold)" stroke-width="42" stroke-linecap="round" stroke-linejoin="round" filter="url(#softGlow)"/>
-  <path d="M282 635 L282 342 L512 612 L742 342 L742 635" fill="none" stroke="#fff0b5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>
-  <path d="M190 720 Q346 676 512 756 Q678 676 834 720 L834 838 Q674 790 512 872 Q350 790 190 838Z" fill="#101c2d" stroke="url(#gold)" stroke-width="12" stroke-linejoin="round"/>
-  <path d="M512 756 L512 872 M224 750 Q364 720 488 785 M800 750 Q660 720 536 785" fill="none" stroke="#e4bd6c" stroke-width="7" stroke-linecap="round"/>
-  <path d="M264 785 Q365 770 458 815 M760 785 Q659 770 566 815" fill="none" stroke="#bd914a" stroke-width="4" stroke-linecap="round" opacity="0.8"/>
-  <path d="M354 744 L354 710 M340 724 L368 724 M670 710 L670 744 M653 727 L687 727" stroke="#e9c879" stroke-width="8" stroke-linecap="round"/>
-  <circle cx="512" cy="714" r="11" fill="#f0d68e"/>
-  <path d="M512 683 L519 704 L540 714 L519 724 L512 745 L505 724 L484 714 L505 704Z" fill="#d9b264"/>
-  <path d="M116 500 L150 500 M133 483 L133 517 M874 500 L908 500 M891 483 L891 517" stroke="#d8b56e" stroke-width="7" stroke-linecap="round" opacity="0.88"/>
-  <circle cx="174" cy="500" r="7" fill="#e6c77f"/>
-  <circle cx="850" cy="500" r="7" fill="#e6c77f"/>
-  <path d="M512 904 L532 944 L512 984 L492 944Z" fill="url(#gold)" opacity="0.9"/>
+  <rect x="1" y="1" width="510" height="510" rx="36" fill="#202020"/>
+  <g fill="url(#goldLite)">
+    <path d="M256 45 C261 67 266 72 288 78 C266 84 261 89 256 111 C251 89 246 84 224 78 C246 72 251 67 256 45Z"/>
+    <path d="M184 103 C187 116 190 119 203 123 C190 127 187 130 184 143 C181 130 178 127 165 123 C178 119 181 116 184 103Z"/>
+    <path d="M328 103 C331 116 334 119 347 123 C334 127 331 130 328 143 C325 130 322 127 309 123 C322 119 325 116 328 103Z"/>
+  </g>
+  <text x="256" y="286" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="91" font-weight="normal" letter-spacing="-5" fill="url(#goldLite)">M</text>
+  <g fill="url(#gold)">
+    <path d="M7 174 L52 169 L50 148 C75 153 99 161 132 178 C112 171 96 168 81 169 L110 384 C167 374 219 414 256 451 C211 421 158 401 98 418 L31 440 Z"/>
+    <path d="M505 174 L460 169 L462 148 C437 153 413 161 380 178 C400 171 416 168 431 169 L402 384 C345 374 293 414 256 451 C301 421 354 401 414 418 L481 440 Z"/>
+  </g>
+  <g fill="#202020">
+    <path d="M35 202 L74 197 L83 365 C143 354 201 394 244 435 C199 403 142 385 77 399 L54 414 Z"/>
+    <path d="M477 202 L438 197 L429 365 C369 354 311 394 268 435 C313 403 370 385 435 399 L458 414 Z"/>
+  </g>
+  <g fill="none" stroke="url(#goldLite)" stroke-width="4" stroke-linecap="round" opacity=".9">
+    <path d="M72 375 C143 359 204 402 256 451"/>
+    <path d="M440 375 C369 359 308 402 256 451"/>
+  </g>
 </svg>
