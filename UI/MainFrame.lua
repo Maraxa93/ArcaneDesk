@@ -1250,7 +1250,6 @@ function ns:CreateOrdersPage(parent)
     self.orderFilters = {}
     local filters = {
         { id = "all", label = "All orders" },
-        { id = "pending", label = "Pending" },
         { id = "active", label = "Accepted" },
         { id = "history", label = "History" },
     }
@@ -1330,8 +1329,7 @@ function ns:RefreshOrdersUI()
 
     for _, order in ipairs(orders) do
         local status = tostring(order.status or "pending")
-        local show = (filter == "all" and (status == "pending" or status == "accepted"))
-            or (filter == "pending" and status == "pending")
+        local show = (filter == "all" and status == "pending")
             or (filter == "active" and status == "accepted")
             or (filter == "history" and (status == "completed" or status == "declined" or status == "cancelled"))
         if show then table.insert(visible, order) end
@@ -1357,14 +1355,12 @@ function ns:RefreshOrdersUI()
     end
 
     if #visible == 0 then
-        self.ordersEmptyTitle:SetText(filter == "pending" and "NO PENDING REQUESTS"
-            or filter == "active" and "NO ACTIVE ORDERS"
+        self.ordersEmptyTitle:SetText(filter == "active" and "NO ACCEPTED ORDERS"
             or filter == "history" and "NO ORDER HISTORY YET"
-            or "YOUR INBOX IS CLEAR")
-        self.ordersEmptyDetail:SetText(filter == "pending" and "New customer requests waiting for your response will appear here."
-            or filter == "active" and "Orders you accept will be listed here until they are completed or cancelled."
+            or "NO NEW REQUESTS")
+        self.ordersEmptyDetail:SetText(filter == "active" and "Orders you accept will be listed here until they are completed or cancelled."
             or filter == "history" and "Completed, declined and cancelled orders are kept here."
-            or "Open requests stay here until they are completed, declined or cancelled. Closed orders move to History.")
+            or "New customer requests waiting for your response will appear here. Accept a request to move it into Accepted.")
         self.ordersEmptyPanel:Show()
         self.ordersChild:SetHeight(184)
     else
