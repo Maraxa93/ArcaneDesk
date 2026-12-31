@@ -1,6 +1,6 @@
 local addonName, ns = ...
-ns = ns or _G.MageServices or {}
-_G.MageServices = ns
+ns = ns or _G.ArcaneDesk or {}
+_G.ArcaneDesk = ns
 
 ns.Services = ns.Services or {}
 ns.ServiceOrder = ns.ServiceOrder or {}
