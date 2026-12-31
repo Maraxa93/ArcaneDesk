@@ -298,21 +298,53 @@ end
 function ns:CreateEnchantingPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
-    Label(page, "Enchanting catalogue", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Recipes are read from the character's learned Enchanting profession.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 490)
 
-    self.enchantingStatus = Label(page, "Waiting for profession scan...", "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 8, -56, 490)
-    local rescan = Button(page, "Rescan", 78, 22)
-    rescan:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -48)
-    rescan:SetScript("OnClick", function()
-        if ns.ScanSpellbook then ns:ScanSpellbook() end
+    Label(page, "Enchanting catalogue", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
+    Label(page, "Compare learned enchants with recipes your character has not learned yet.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 480)
+
+    self.enchantingStatus = Label(page, "Open Enchanting to scan recipes.", "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 8, -56, 480)
+
+    local open = Button(page, "Open Enchanting", 126, 24)
+    open:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -8)
+    open:SetScript("OnClick", function()
+        if ns.OpenEnchantingProfession then
+            ns:OpenEnchantingProfession()
+        end
     end)
 
-    local scroll, child = CreateScrollArea(page, -84, -28)
+    local rescan = Button(page, "Rescan", 78, 22)
+    rescan:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -38)
+    rescan:SetScript("OnClick", function()
+        if ns.ScanEnchantingRecipes then
+            ns:ScanEnchantingRecipes()
+            ns:RefreshUI()
+        end
+    end)
+
+    self.enchantingFilters = {}
+    local filters = {
+        { id = "known", label = "Known" },
+        { id = "missing", label = "Missing" },
+        { id = "all", label = "All" },
+    }
+
+    for index, filter in ipairs(filters) do
+        local button = Button(page, filter.label, 112, 23)
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 120), -82)
+        local filterID = filter.id
+        button:SetScript("OnClick", function()
+            self.currentEnchantFilter = filterID
+            self:RefreshEnchantingUI()
+        end)
+        self.enchantingFilters[filterID] = button
+    end
+
+    local scroll, child = CreateScrollArea(page, -112, -28)
     self.enchantingScroll = scroll
     self.enchantingChild = child
     self.enchantingRows = {}
-    self.enchantingEmpty = Label(child, "No learned Enchanting recipes detected.", "GameFontHighlight", "TOPLEFT", child, "TOPLEFT", 4, -4, 560)
+    self.enchantingEmpty = Label(child, "No recipes in this view. Open Enchanting and press Rescan.", "GameFontHighlight", "TOPLEFT", child, "TOPLEFT", 4, -4, 560)
+    self.currentEnchantFilter = "known"
     return page
 end
 
@@ -320,8 +352,41 @@ function ns:RefreshEnchantingUI()
     if not self.enchantingStatus then return end
 
     local scan = self.EnchantingScan
-    local recipes = self.EnchantingRecipes or {}
-    self.enchantingStatus:SetText(scan and scan.message or "Waiting for profession scan...")
+    local known = self.KnownEnchantingRecipes or {}
+    local missing = self.MissingEnchantingRecipes or {}
+    local unknown = scan and scan.unknownRecipes or {}
+    local all = self.EnchantingRecipes or {}
+
+    self.enchantingStatus:SetText(scan and scan.message or "Open Enchanting to scan recipes.")
+
+    local complete = scan and scan.complete == true
+    if self.enchantingFilters then
+        self.enchantingFilters.known:SetText("Known (" .. tostring(#known) .. ")")
+        self.enchantingFilters.missing:SetText(complete and ("Missing (" .. tostring(#missing) .. ")") or "Missing (?)")
+        self.enchantingFilters.all:SetText("All (" .. tostring(#all) .. ")")
+    end
+
+    local filter = self.currentEnchantFilter or "known"
+    local recipes
+    if filter == "missing" then
+        recipes = missing
+    elseif filter == "all" then
+        recipes = all
+    else
+        recipes = known
+    end
+
+    local emptyText
+    if filter == "missing" and not complete then
+        emptyText = "A complete missing-recipe list is not available. Open Enchanting and press Rescan."
+    elseif filter == "missing" then
+        emptyText = "No missing Enchanting recipes detected."
+    elseif filter == "all" then
+        emptyText = "No Enchanting recipes detected."
+    else
+        emptyText = "No learned Enchanting recipes detected."
+    end
+    self.enchantingEmpty:SetText(emptyText)
 
     if #recipes == 0 then
         self.enchantingEmpty:Show()
@@ -329,13 +394,14 @@ function ns:RefreshEnchantingUI()
         self.enchantingEmpty:Hide()
     end
 
-    local profile = self:GetProfile()
     for index, recipe in ipairs(recipes) do
         local row = self.enchantingRows[recipe.key]
         if not row then
             row = CreateFrame("Frame", nil, self.enchantingChild)
             row:SetSize(590, 36)
             row.name = Label(row, "", "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 2, -9, 245)
+            row.state = Label(row, "", "GameFontHighlightSmall", "TOPRIGHT", row, "TOPRIGHT", -8, -10, 90)
+
             row.offer = Button(row, "Hidden", 74, 22)
             row.offer:SetPoint("TOPLEFT", row, "TOPLEFT", 260, -6)
             row.price = EditBox(row, 125, 48)
@@ -364,14 +430,32 @@ function ns:RefreshEnchantingUI()
             self.enchantingRows[recipe.key] = row
         end
 
-        local config = self:GetEnchantingOffer(recipe.key)
         row.name:SetText(recipe.name)
-        row.offer:SetText(config.enabled and "Offered" or "Hidden")
-        if not row.price:HasFocus() then
-            row.price:SetText(config.price or "")
-        end
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", self.enchantingChild, "TOPLEFT", 4, -((index - 1) * 38) - 4)
+
+        if recipe.learned == true then
+            local config = self:GetEnchantingOffer(recipe.key)
+            row.state:SetText("KNOWN")
+            row.offer:Show()
+            row.price:Show()
+            row.save:Show()
+            row.offer:SetText(config.enabled and "Offered" or "Hidden")
+            if not row.price:HasFocus() then
+                row.price:SetText(config.price or "")
+            end
+        elseif recipe.learned == false then
+            row.state:SetText("MISSING")
+            row.offer:Hide()
+            row.price:Hide()
+            row.save:Hide()
+        else
+            row.state:SetText("UNKNOWN")
+            row.offer:Hide()
+            row.price:Hide()
+            row.save:Hide()
+        end
+
         row:Show()
     end
 
@@ -380,6 +464,7 @@ function ns:RefreshEnchantingUI()
     for key, row in pairs(self.enchantingRows) do
         if not visibleKeys[key] then row:Hide() end
     end
+
     self.enchantingChild:SetHeight(math.max(40, (#recipes * 38) + 8))
 end
 
