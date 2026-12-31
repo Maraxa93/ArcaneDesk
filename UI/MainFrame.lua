@@ -1330,10 +1330,10 @@ function ns:RefreshOrdersUI()
 
     for _, order in ipairs(orders) do
         local status = tostring(order.status or "pending")
-        local show = filter == "all"
+        local show = (filter == "all" and status ~= "completed")
             or (filter == "pending" and status == "pending")
             or (filter == "active" and status == "accepted")
-            or (filter == "history" and (status == "completed" or status == "declined" or status == "cancelled"))
+            or (filter == "history" and status == "completed")
         if show then table.insert(visible, order) end
     end
 
@@ -1359,12 +1359,12 @@ function ns:RefreshOrdersUI()
     if #visible == 0 then
         self.ordersEmptyTitle:SetText(filter == "pending" and "NO PENDING REQUESTS"
             or filter == "active" and "NO ACTIVE ORDERS"
-            or filter == "history" and "NO ORDER HISTORY"
+            or filter == "history" and "NO COMPLETED ORDERS YET"
             or "YOUR INBOX IS CLEAR")
         self.ordersEmptyDetail:SetText(filter == "pending" and "New customer requests waiting for your response will appear here."
             or filter == "active" and "Orders you accept will be listed here until they are completed or cancelled."
-            or filter == "history" and "Completed, declined and cancelled orders will be kept here."
-            or "New customer requests will appear here. Add a local test order above to try the workflow.")
+            or filter == "history" and "Only orders marked Completed are archived here."
+            or "Open requests stay here until they are completed. Completed orders move to History.")
         self.ordersEmptyPanel:Show()
         self.ordersChild:SetHeight(184)
     else
