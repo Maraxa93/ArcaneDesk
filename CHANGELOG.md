@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.21-alpha
+- Added a Clear History action in the Orders History view with an explicit confirmation dialog.
+- Clearing history removes completed, declined, and cancelled entries only; pending and accepted orders remain intact.
+- The confirmation warns that Total Received will be reset along with deleted history.
+- Added regression tests for selective deletion, pending/active order retention, and gold total reset.
+
 ## 0.10.20-alpha
 - Removed the Edit Gold action from Order History.
 - Made each recorded gold receipt immutable in the database; repeated attempts to change an amount are rejected.

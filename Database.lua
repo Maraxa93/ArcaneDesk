@@ -363,6 +363,27 @@ function ns:GetTotalGoldReceived()
     return total, recordedOrders
 end
 
+function ns:ClearOrderHistory()
+    local orders = self:GetOrders()
+    local removed, removedGold = 0, 0
+    for index = #orders, 1, -1 do
+        local order = orders[index]
+        local status = type(order) == "table" and order.status or nil
+        if status == "completed" or status == "declined" or status == "cancelled" then
+            local providerSide = order.remote ~= true or order.role == "provider"
+            local amount = tonumber(order.goldReceivedHundredths)
+            if providerSide and amount and amount >= 0 then
+                removedGold = removedGold + math.floor(amount)
+            end
+            table.remove(orders, index)
+            removed = removed + 1
+        end
+    end
+
+    if self.RefreshUI then self:RefreshUI() end
+    return removed, removedGold
+end
+
 function ns:GetProfessionServiceConfig(professionKey)
     local services = self:GetProfile().professionServices
     local key = tostring(professionKey or "")

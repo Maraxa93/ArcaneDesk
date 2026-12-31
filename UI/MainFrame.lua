@@ -2213,6 +2213,15 @@ function ns:CreateOrdersPage(parent)
     child:SetWidth(700)
     self.orderRows = {}
 
+    self.clearHistoryButton = Button(child, "Clear History", 112, 24)
+    self.clearHistoryButton:SetPoint("TOPRIGHT", child, "TOPRIGHT", -8, -6)
+    self.clearHistoryButton.background:SetColorTexture(0.34, 0.16, 0.16, 1)
+    self.clearHistoryButton.label:SetTextColor(1, 0.86, 0.84)
+    self.clearHistoryButton:SetScript("OnClick", function()
+        self:ShowClearHistoryConfirmation()
+    end)
+    self.clearHistoryButton:Hide()
+
     self.ordersEmptyPanel = CreatePanel(child, 560, 148, 70, -24, COLORS.card)
     local emptyAccent = self.ordersEmptyPanel:CreateTexture(nil, "ARTWORK")
     emptyAccent:SetHeight(2)
@@ -2853,6 +2862,11 @@ function ns:RefreshOrdersUI()
         end
     end
 
+    if self.clearHistoryButton then
+        self.clearHistoryButton:SetShown(filter == "history" and #visible > 0)
+    end
+    local historyOffset = (filter == "history" and #visible > 0) and 34 or 0
+
     for filterID, button in pairs(self.orderFilters or {}) do
         button:SetActive(filterID == filter, true)
     end
@@ -2868,7 +2882,7 @@ function ns:RefreshOrdersUI()
         self.ordersChild:SetHeight(184)
     else
         self.ordersEmptyPanel:Hide()
-        self.ordersChild:SetHeight(math.max(48, (#visible * 88) + 8))
+        self.ordersChild:SetHeight(math.max(48, (#visible * 88) + 8 + historyOffset))
     end
 
     local rowHeight = 88
@@ -3004,7 +3018,8 @@ function ns:RefreshOrdersUI()
         end
 
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", self.ordersChild, "TOPLEFT", 4, -4 - ((index - 1) * rowHeight))
+        row:SetPoint("TOPLEFT", self.ordersChild, "TOPLEFT",
+            4, -4 - historyOffset - ((index - 1) * rowHeight))
         row:Show()
     end
 
@@ -3870,6 +3885,73 @@ function ns:ShowOrderStatusNotification(order, status, detail)
         status = status,
         detail = detail,
     })
+end
+
+function ns:ShowClearHistoryConfirmation()
+    if InCombatLockdown and InCombatLockdown() then
+        print("|cffffaa55Mage Services:|r Order history can only be cleared outside combat.")
+        return false
+    end
+
+    local historyCount = 0
+    for _, order in ipairs(self:GetOrders()) do
+        local status = type(order) == "table" and order.status or nil
+        if status == "completed" or status == "declined" or status == "cancelled" then
+            historyCount = historyCount + 1
+        end
+    end
+    if historyCount == 0 then return false end
+
+    local totalGold = self:GetTotalGoldReceived()
+    local frame = self.clearHistoryDialog
+    if not frame then
+        frame = CreateFrame("Frame", "MageServicesClearHistoryDialog", UIParent)
+        frame:SetSize(460, 218)
+        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 35)
+        frame:SetFrameStrata("DIALOG")
+        frame:SetFrameLevel(170)
+        frame:SetClampedToScreen(true)
+        frame:EnableMouse(true)
+        Background(frame, COLORS.card)
+        Outline(frame, { 0.52, 0.25, 0.23, 1 })
+
+        local header = frame:CreateTexture(nil, "BORDER")
+        header:SetHeight(42)
+        header:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+        header:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
+        SetTextureColor(header, COLORS.header)
+
+        frame.title = Label(frame, "CLEAR ORDER HISTORY?", "GameFontNormalLarge",
+            "TOPLEFT", frame, "TOPLEFT", 16, -14, 420)
+        frame.title:SetTextColor(COLORS.red[1], COLORS.red[2], COLORS.red[3])
+        frame.message = Label(frame, "", "GameFontHighlightSmall",
+            "TOPLEFT", frame, "TOPLEFT", 16, -62, 428)
+
+        frame.cancel = Button(frame, "KEEP HISTORY", 190, 30)
+        frame.cancel:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 12)
+        frame.cancel:SetScript("OnClick", function() frame:Hide() end)
+
+        frame.confirm = Button(frame, "CLEAR HISTORY", 190, 30)
+        frame.confirm:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 12)
+        frame.confirm.background:SetColorTexture(0.40, 0.14, 0.14, 1)
+        frame.confirm.label:SetTextColor(1, 0.86, 0.84)
+        frame.confirm:SetScript("OnClick", function()
+            local removed = ns:ClearOrderHistory()
+            frame:Hide()
+            print("|cffd9b46aMage Services:|r Cleared "
+                .. tostring(removed) .. " order history entries. Pending and accepted orders were kept.")
+        end)
+        self.clearHistoryDialog = frame
+    end
+
+    frame.message:SetText(
+        "This will permanently delete " .. tostring(historyCount)
+        .. " completed, declined, and cancelled orders.\n"
+        .. "Pending and accepted orders will be kept.\n"
+        .. "TOTAL RECEIVED (" .. FormatGoldReceived(totalGold) .. ") will also be reset."
+    )
+    frame:Show()
+    return true
 end
 
 function ns:ShowGoldReceiptDialog(orderID)

@@ -485,6 +485,60 @@ test("gold receipt validation and failed status sync do not complete an order", 
     assertTrue(sendReason ~= nil)
 end)
 
+test("clear history removes terminal orders and resets received gold only", function()
+    resetDatabase()
+
+    local pendingOK, pendingOrder = ns:AddRemoteOrder({
+        remoteID = "clear-pending", peer = "ProviderA", role = "buyer",
+        service = "Portal", request = "Darnassus",
+    })
+    local activeOK, activeOrder = ns:AddRemoteOrder({
+        remoteID = "clear-active", peer = "CustomerB", role = "provider",
+        service = "Enchanting", request = "Chest enchant",
+    })
+    local completedOK, completedOrder = ns:AddRemoteOrder({
+        remoteID = "clear-completed", peer = "CustomerC", role = "provider",
+        service = "Portal", request = "Ironforge",
+    })
+    local declinedOK, declinedOrder = ns:AddRemoteOrder({
+        remoteID = "clear-declined", peer = "CustomerD", role = "provider",
+        service = "Food", request = "Conjured food",
+    })
+    local cancelledOK, cancelledOrder = ns:AddRemoteOrder({
+        remoteID = "clear-cancelled", peer = "CustomerE", role = "provider",
+        service = "Water", request = "Conjured water",
+    })
+    local buyerHistoryOK, buyerHistoryOrder = ns:AddRemoteOrder({
+        remoteID = "clear-buyer-history", peer = "ProviderF", role = "buyer",
+        service = "Portal", request = "Theramore",
+    })
+
+    assertTrue(pendingOK and activeOK and completedOK and declinedOK and cancelledOK and buyerHistoryOK)
+    activeOrder.status = "accepted"
+    completedOrder.status = "completed"
+    completedOrder.goldReceivedHundredths = 1250
+    declinedOrder.status = "declined"
+    declinedOrder.goldReceivedHundredths = nil
+    cancelledOrder.status = "cancelled"
+    buyerHistoryOrder.status = "completed"
+    buyerHistoryOrder.goldReceivedHundredths = 999900
+
+    assertEqual(ns:GetTotalGoldReceived(), 1250)
+    local removed, removedGold = ns:ClearOrderHistory()
+    assertEqual(removed, 4,
+        "completed provider, declined, cancelled and completed buyer history should be removed")
+    assertEqual(removedGold, 1250)
+    assertEqual(#ns:GetOrders(), 2)
+    assertEqual(findOrder("clear-pending", "buyer"), pendingOrder)
+    assertEqual(findOrder("clear-active", "provider"), activeOrder)
+    assertEqual(activeOrder.status, "accepted")
+    assertEqual(ns:GetTotalGoldReceived(), 0)
+
+    local secondRemoved = ns:ClearOrderHistory()
+    assertEqual(secondRemoved, 0)
+    assertEqual(#ns:GetOrders(), 2)
+end)
+
 test("recorded gold receipts are immutable and cannot be edited", function()
     resetDatabase()
     ns.SendOrderStatus = function() return true end
