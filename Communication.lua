@@ -178,6 +178,104 @@ local function NewDiscoveryToken()
         .. tostring(math.random(1000, 9999))
 end
 
+local function NewOrderID()
+    return tostring(math.floor((GetTime and GetTime() or 0) * 1000))
+        .. tostring(math.random(100000, 999999))
+end
+
+local function FindRemoteOrder(remoteID, peer, role)
+    for _, order in ipairs(ns:GetOrders()) do
+        if order.remote == true
+            and tostring(order.remoteID) == tostring(remoteID)
+            and string.lower(tostring(order.peer or "")) == string.lower(tostring(peer or ""))
+            and (not role or order.role == role) then
+            return order
+        end
+    end
+    return nil
+end
+
+local function CurrentProviderStatus()
+    local provider = ns:GetProfile().provider or {}
+    local status = provider.status or (provider.enabled and "available" or "offline")
+    if status ~= "available" and status ~= "busy" then status = "offline" end
+    return status
+end
+
+function ns:SendOrderStatus(target, remoteID, status)
+    if status ~= "accepted" and status ~= "declined"
+        and status ~= "completed" and status ~= "cancelled" then
+        return false, "Invalid order status."
+    end
+    target = type(target) == "string" and target or ""
+    remoteID = tostring(remoteID or "")
+    if target == "" or not remoteID:match("^[%w%-]+$") then
+        return false, "Missing recipient or order ID."
+    end
+    return SendWhisper(target, "O|S|" .. remoteID .. "|" .. status)
+end
+
+function ns:SendOnlineOrder(target, service, request, price)
+    if not self.Protocol or not self.Protocol.enabled then
+        return false, "Communication is not initialized."
+    end
+
+    target = type(target) == "string" and (target:match("^%s*(.-)%s*$") or "") or ""
+    service = SafeField(service, 38)
+    request = SafeField(request, 108)
+    price = SafeField(price, 18)
+    if target == "" then return false, "Enter the provider's character name." end
+    if service == "" then return false, "Enter the requested service." end
+    if request == "" then return false, "Enter the order details." end
+    if NormalizePlayerName(target) == NormalizePlayerName(type(UnitName) == "function" and UnitName("player") or "") then
+        return false, "You cannot send an online order to your own character."
+    end
+
+    local remoteID = NewOrderID()
+    local packet = table.concat({ "O", "N", remoteID, service, request, price }, "|")
+    if #packet > 245 then
+        request = SafeField(request, math.max(24, 108 - (#packet - 245)))
+        packet = table.concat({ "O", "N", remoteID, service, request, price }, "|")
+    end
+    if #packet > 250 then return false, "Order details are too long. Shorten the request." end
+
+    local ok, order, inserted = self:AddRemoteOrder({
+        remoteID = remoteID,
+        peer = target,
+        role = "buyer",
+        buyer = type(UnitName) == "function" and UnitName("player") or "Customer",
+        service = service,
+        request = request,
+        price = price,
+    })
+    if not ok then return false, order end
+
+    local sent, reason = SendWhisper(target, packet)
+    if not sent then
+        if inserted then
+            local orders = self:GetOrders()
+            for index = #orders, 1, -1 do
+                if orders[index] == order then table.remove(orders, index) break end
+            end
+        end
+        if self.RefreshUI then self:RefreshUI() end
+        return false, reason
+    end
+
+    Print("Online order " .. remoteID .. " sent to " .. target .. ".")
+    if C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(20, function()
+            local pending = FindRemoteOrder(remoteID, target, "buyer")
+            if pending and pending.delivery == "sending" then
+                pending.delivery = "unconfirmed"
+                if ns.RefreshUI then ns:RefreshUI() end
+            end
+        end)
+    end
+    if self.RefreshUI then self:RefreshUI() end
+    return true, remoteID
+end
+
 function ns:InitializeCommunication()
     if self.communicationFrame then return end
 
@@ -268,6 +366,95 @@ function ns:InitializeCommunication()
             if ns.RefreshProviderDiscoveryUI then ns:RefreshProviderDiscoveryUI() end
             return
         end
+
+        local orderRemoteID, service, request, price = message:match(
+            "^O|N|([%w%-]+)|([^|]*)|([^|]*)|([^|]*)$")
+        if orderRemoteID then
+            local providerStatus = CurrentProviderStatus()
+            if providerStatus == "offline" then
+                SendWhisper(senderName, "O|R|" .. orderRemoteID .. "|unavailable")
+                return
+            end
+
+            local added, order, inserted = ns:AddRemoteOrder({
+                remoteID = orderRemoteID,
+                peer = sender,
+                role = "provider",
+                buyer = sender,
+                service = service,
+                request = request,
+                price = price,
+            })
+            if not added then
+                SendWhisper(senderName, "O|R|" .. orderRemoteID .. "|rejected")
+                Print("Could not store order from " .. sender .. ": " .. tostring(order))
+                return
+            end
+
+            SendWhisper(senderName, "O|R|" .. orderRemoteID .. "|received")
+            if inserted then
+                Print("|cffd9b46aNew online order:|r " .. service .. " from " .. sender .. ".")
+            else
+                Print("Duplicate online order received from " .. sender .. "; existing entry retained.")
+            end
+            return
+        end
+
+        local ackID, ackStatus = message:match("^O|R|([%w%-]+)|([%a]+)$")
+        if ackID then
+            local order = FindRemoteOrder(ackID, senderName, "buyer")
+            if order then
+                order.delivery = ackStatus
+                if ackStatus == "received" then
+                    Print("Provider " .. sender .. " received order " .. ackID .. ".")
+                elseif ackStatus == "unavailable" then
+                    Print(sender .. " is not accepting orders right now.")
+                elseif ackStatus == "rejected" then
+                    Print(sender .. " could not store your order.")
+                end
+                if ns.RefreshUI then ns:RefreshUI() end
+            end
+            return
+        end
+
+        local statusID, newStatus = message:match("^O|S|([%w%-]+)|([%a]+)$")
+        if statusID then
+            local applied, orderOrReason = ns:ApplyRemoteOrderStatus(senderName, statusID, newStatus)
+            if applied then
+                Print("Order " .. statusID .. " is now " .. string.upper(newStatus) .. ".")
+            else
+                Print("Ignored order update from " .. sender .. ": " .. tostring(orderOrReason))
+            end
+            return
+        end
+
+        local heartbeatToken = message:match("^H|Q|([%w%-]+)$")
+        if heartbeatToken then
+            local profile = ns:GetProfile()
+            local provider = profile.provider or {}
+            local displayName = SafeField(provider.displayName ~= "" and provider.displayName
+                or (type(UnitName) == "function" and UnitName("player") or "Mage"), 28)
+            local status = CurrentProviderStatus()
+            SendWhisper(senderName, "H|P|" .. heartbeatToken .. "|" .. status .. "|" .. displayName)
+            return
+        end
+
+        local pongToken, pongStatus, pongName = message:match(
+            "^H|P|([%w%-]+)|([^|]*)|([^|]*)$")
+        if pongToken then
+            local provider = ns.discoveredProviders and ns.discoveredProviders[senderName]
+            local pending = provider and provider.heartbeatPending
+            if provider and pending and pending.token == pongToken then
+                provider.heartbeatPending = nil
+                provider.lastSeen = GetTime and GetTime() or 0
+                provider.status = pongStatus == "busy" and "busy"
+                    or pongStatus == "available" and "available" or "offline"
+                if pongName ~= "" then provider.displayName = pongName end
+                provider.heartbeatState = "live"
+                if ns.RefreshProviderDiscoveryUI then ns:RefreshProviderDiscoveryUI() end
+            end
+            return
+        end
     end)
 
     self.communicationFrame = frame
@@ -276,6 +463,49 @@ function ns:InitializeCommunication()
     self.discoveredProviders = {}
     self.Protocol.enabled = true
     Print("Communication protocol ready (prefix " .. PREFIX .. ").")
+
+    local function HeartbeatTick()
+        if not ns.Protocol or not ns.Protocol.enabled then return end
+        local now = GetTime and GetTime() or 0
+        local changed = false
+        for key, provider in pairs(ns.discoveredProviders or {}) do
+            local pending = provider.heartbeatPending
+            if pending and now - (tonumber(pending.sentAt) or now) > 12 then
+                provider.heartbeatPending = nil
+                if now - (tonumber(provider.lastSeen) or 0) > 45 then
+                    if provider.status ~= "offline" then
+                        provider.status = "offline"
+                        provider.heartbeatState = "no response"
+                        changed = true
+                    end
+                end
+            end
+
+            if not provider.heartbeatPending
+                and now - (tonumber(provider.lastHeartbeatPing) or 0) >= 20 then
+                local heartbeatToken = NewDiscoveryToken()
+                local sent = SendWhisper(provider.player, "H|Q|" .. heartbeatToken)
+                provider.lastHeartbeatPing = now
+                if sent then
+                    provider.heartbeatPending = { token = heartbeatToken, sentAt = now }
+                elseif now - (tonumber(provider.lastSeen) or 0) > 10 then
+                    if provider.status ~= "offline" then
+                        provider.status = "offline"
+                        provider.heartbeatState = "unreachable"
+                        changed = true
+                    end
+                end
+            end
+        end
+        if changed and ns.RefreshProviderDiscoveryUI then ns:RefreshProviderDiscoveryUI() end
+        if C_Timer and type(C_Timer.After) == "function" then
+            C_Timer.After(15, HeartbeatTick)
+        end
+    end
+
+    if C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(15, HeartbeatTick)
+    end
 end
 
 function ns:StartProviderDiscovery(chatType, target)
