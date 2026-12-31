@@ -359,18 +359,26 @@ function ns:GetGoldReceivedPeriodStart(period, now)
     local parts = type(dateParts) == "function" and dateParts("*t", now) or nil
     if type(parts) ~= "table" then return nil end
 
-    if period == "today" then
-        return clock({
-            year = parts.year, month = parts.month, day = parts.day,
+    -- WoW's global time() does not accept a date table. Prefer os.time(table)
+    -- where available; otherwise derive local midnight from the current date.
+    local function timestampAtMidnight(day)
+        local midnight = {
+            year = parts.year, month = parts.month, day = day,
             hour = 0, min = 0, sec = 0,
-        })
+        }
+        if os and type(os.time) == "function" then
+            return os.time(midnight)
+        end
+        return now - (parts.hour * 3600 + parts.min * 60 + parts.sec)
+            - ((parts.day - day) * 24 * 60 * 60)
+    end
+
+    if period == "today" then
+        return timestampAtMidnight(parts.day)
     elseif period == "week" then
         return now - (7 * 24 * 60 * 60)
     elseif period == "month" then
-        return clock({
-            year = parts.year, month = parts.month, day = 1,
-            hour = 0, min = 0, sec = 0,
-        })
+        return timestampAtMidnight(1)
     end
     return nil
 end
