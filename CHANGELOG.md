@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1-alpha
+- Added Known, Missing and All views to the Enchanting tab.
+- Enabled display of learned and unlearned profession recipes before scanning.
+- Added Open Enchanting and Rescan controls.
+- Classified recipe rows by the client's `learned` field.
+- Disabled offer and price controls for missing or unknown recipes.
+- Added completeness messaging so a known-only list is not presented as a full missing-recipe list.
+
 ## 0.4.0-alpha
 - Added Forever spellbook scanner using C_SpellBook.
 - Added automatic detection for Conjure Food, Conjure Water and city Portal spells.
@@ -14,7 +22,7 @@
 - Added offer/hide toggles and independent price text for every catalog entry.
 - Added Classic food and water conjure ranks and faction capital portal destinations.
 - Added SavedVariables persistence and profile migration for per-item catalog settings.
-- Clarified that catalog entries are provider-selected and not yet spellbook-validated.
+- Clarified that catalog entries were provider-selected and not yet spellbook-validated.
 
 ## 0.2.0-alpha
 - Added tabbed UI: Services, Provider, Orders and Settings.
