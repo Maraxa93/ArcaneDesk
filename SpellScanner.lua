@@ -184,13 +184,13 @@ function ns:ScanEnchantingRecipes()
 
     -- Forever hides unlearned recipes from the profession list by default.
     -- Enable both visibility flags before reading its filtered recipe list.
-    local canShowUnlearned = type(api.SetShowUnlearned) == "function"
-    local canShowLearned = type(api.SetShowLearned) == "function"
-    if canShowLearned then
+    local showUnlearnedEnabled = false
+    if type(api.SetShowLearned) == "function" then
         pcall(api.SetShowLearned, true)
     end
-    if canShowUnlearned then
-        pcall(api.SetShowUnlearned, true)
+    if type(api.SetShowUnlearned) == "function" then
+        local setOK = pcall(api.SetShowUnlearned, true)
+        showUnlearnedEnabled = setOK
     end
 
     -- Clear optional list filters if this build exposes them. These are guarded
@@ -215,7 +215,7 @@ function ns:ScanEnchantingRecipes()
         if listOK and type(ids) == "table" then
             recipeIDs = ids
             recipeSource = "GetFilteredRecipeIDs"
-            result.complete = canShowUnlearned
+            result.complete = showUnlearnedEnabled
         end
     end
 
