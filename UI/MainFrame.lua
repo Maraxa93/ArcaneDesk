@@ -1384,7 +1384,7 @@ function ns:CreateProviderPage(parent)
         x = x + option.width + 6
     end
 
-    Label(editor, "Saved on this character. Network publishing is not active yet.",
+    Label(editor, "Your profile is shared when a group or guild scan reaches this character.",
         "GameFontHighlightSmall", "BOTTOMLEFT", editor, "BOTTOMLEFT", 16, 18, 290)
 
     local preview = CreatePanel(page, 350, 420, 354, -66, COLORS.panel)
@@ -1442,7 +1442,7 @@ function ns:CreateProviderPage(parent)
         "GameFontHighlightSmall", "TOPLEFT", preview, "TOPLEFT", 16, -376, 318)
     if previewProfessions.SetMaxLines then previewProfessions:SetMaxLines(2) end
 
-    local previewFooter = Label(preview, "LOCAL PREVIEW · NOT YET VISIBLE TO OTHER PLAYERS",
+    local previewFooter = Label(preview, "DISCOVERY · SHARED WHEN YOU ARE AVAILABLE OR BUSY",
         "GameFontNormalSmall", "BOTTOMLEFT", preview, "BOTTOMLEFT", 16, 18, 315)
     previewFooter:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
 
@@ -1458,6 +1458,141 @@ function ns:CreateProviderPage(parent)
         previewProfessions = previewProfessions,
     }
     return page
+end
+
+function ns:CreateProviderDiscoveryPage(parent)
+    local page = CreateFrame("Frame", nil, parent)
+    page:SetAllPoints(parent)
+    self.discoveryRows = {}
+
+    Label(page, "Find Providers", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
+    Label(page, "Find other Mage Services players through your group, guild or a direct character scan.",
+        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 660)
+
+    self.discoveryStatusText = Label(page, "No discovery scan has been run this session.",
+        "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 8, -56, 650)
+
+    local scanGroup = Button(page, "Scan Group", 112, 26)
+    scanGroup:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -78)
+    scanGroup:SetScript("OnClick", function()
+        local channel = (IsInRaid and IsInRaid()) and "RAID" or "PARTY"
+        ns:StartProviderDiscovery(channel)
+    end)
+
+    local scanGuild = Button(page, "Scan Guild", 112, 26)
+    scanGuild:SetPoint("LEFT", scanGroup, "RIGHT", 8, 0)
+    scanGuild:SetScript("OnClick", function()
+        ns:StartProviderDiscovery("GUILD")
+    end)
+
+    local clear = Button(page, "Clear", 72, 26)
+    clear:SetPoint("LEFT", scanGuild, "RIGHT", 8, 0)
+    clear:SetScript("OnClick", function()
+        ns:ClearDiscoveredProviders()
+    end)
+
+    Label(page, "DIRECT PLAYER", "GameFontNormalSmall",
+        "TOPLEFT", page, "TOPLEFT", 8, -116, 120)
+        :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+
+    self.discoveryTarget = EditBox(page, 170, 48)
+    self.discoveryTarget:SetPoint("TOPLEFT", page, "TOPLEFT", 126, -110)
+    self.discoveryTarget:SetText("")
+
+    local scanPlayer = Button(page, "Scan Player", 104, 26)
+    scanPlayer:SetPoint("LEFT", self.discoveryTarget, "RIGHT", 8, 0)
+    local function ScanDirectPlayer()
+        local target = self.discoveryTarget:GetText()
+        ns:StartProviderDiscovery("WHISPER", target)
+        self.discoveryTarget:ClearFocus()
+    end
+    scanPlayer:SetScript("OnClick", ScanDirectPlayer)
+    self.discoveryTarget:SetScript("OnEnterPressed", ScanDirectPlayer)
+
+    local scroll, child = CreateScrollArea(page, -148, -28)
+    self.discoveryScroll = scroll
+    self.discoveryChild = child
+    child:SetWidth(700)
+
+    self.discoveryEmpty = Label(child,
+        "No providers found yet. Scan your group or guild, or enter a character name above.",
+        "GameFontHighlightSmall", "TOPLEFT", child, "TOPLEFT", 14, -18, 620)
+    return page
+end
+
+function ns:RefreshProviderDiscoveryUI()
+    if not self.discoveryChild then return end
+
+    local providers = {}
+    for key, provider in pairs(self.discoveredProviders or {}) do
+        provider.key = key
+        providers[#providers + 1] = provider
+    end
+    table.sort(providers, function(a, b)
+        return (tonumber(a.lastSeen) or 0) > (tonumber(b.lastSeen) or 0)
+    end)
+
+    if self.discoveryStatusText then
+        self.discoveryStatusText:SetText(self.discoveryStatus
+            or "Scan your group or guild to find providers.")
+    end
+    if self.discoveryEmpty then
+        if #providers == 0 then self.discoveryEmpty:Show() else self.discoveryEmpty:Hide() end
+    end
+
+    local visible = {}
+    local rowHeight = 104
+    for index, provider in ipairs(providers) do
+        local key = tostring(provider.key)
+        visible[key] = true
+        local row = self.discoveryRows[key]
+        if not row then
+            row = CreateFrame("Frame", nil, self.discoveryChild)
+            row:SetSize(670, 96)
+            Background(row, COLORS.card)
+            Outline(row)
+
+            row.name = Label(row, "", "GameFontNormal",
+                "TOPLEFT", row, "TOPLEFT", 14, -12, 430)
+            row.character = Label(row, "", "GameFontHighlightSmall",
+                "TOPLEFT", row, "TOPLEFT", 14, -34, 430)
+            row.note = Label(row, "", "GameFontHighlightSmall",
+                "TOPLEFT", row, "TOPLEFT", 14, -53, 630)
+            row.note:SetHeight(18)
+            if row.note.SetMaxLines then row.note:SetMaxLines(1) end
+            row.professions = Label(row, "", "GameFontNormalSmall",
+                "TOPLEFT", row, "TOPLEFT", 14, -72, 630)
+            row.offers = Label(row, "", "GameFontNormalSmall",
+                "TOPLEFT", row, "TOPLEFT", 14, -87, 630)
+
+            row.status = Label(row, "", "GameFontNormalSmall",
+                "TOPRIGHT", row, "TOPRIGHT", -14, -13, 110)
+            row.status:SetJustifyH("RIGHT")
+            self.discoveryRows[key] = row
+        end
+
+        row.name:SetText(tostring(provider.displayName or provider.player or "Unknown provider"))
+        row.character:SetText("CHARACTER  ·  " .. tostring(provider.player or key))
+        row.note:SetText(provider.note ~= "" and provider.note or "No provider note.")
+        row.professions:SetText("PROFESSIONS  ·  "
+            .. (provider.professions ~= "" and tostring(provider.professions) or "Not listed"))
+        row.offers:SetText("OFFERS  ·  "
+            .. (provider.offers ~= "" and tostring(provider.offers) or "No active offers listed"))
+
+        local status = provider.status == "busy" and "BUSY" or "AVAILABLE"
+        local color = provider.status == "busy" and { 0.9, 0.68, 0.34 } or COLORS.green
+        row.status:SetText(status)
+        row.status:SetTextColor(color[1], color[2], color[3])
+
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", self.discoveryChild, "TOPLEFT", 4, -4 - ((index - 1) * rowHeight))
+        row:Show()
+    end
+
+    for key, row in pairs(self.discoveryRows) do
+        if not visible[key] then row:Hide() end
+    end
+    self.discoveryChild:SetHeight(math.max(48, (#providers * rowHeight) + 8))
 end
 
 function ns:CreateOrdersPage(parent)
@@ -2243,6 +2378,7 @@ function ns:RefreshUI()
     self:RefreshSpellbookUI()
     self:RefreshEnchantingUI()
     self:RefreshOrdersUI()
+    self:RefreshProviderDiscoveryUI()
     self:RefreshOverviewUI()
 end
 
@@ -2468,6 +2604,7 @@ function ns:CreateMainFrame()
         { id = "spellbook", label = "Spellbook" },
         { id = "enchanting", label = "Enchanting" },
         { id = "provider", label = "Provider" },
+        { id = "discovery", label = "Discovery" },
         { id = "orders", label = "Orders" },
         { id = "settings", label = "Settings" },
     }
@@ -2496,6 +2633,7 @@ function ns:CreateMainFrame()
     self.pages.spellbook = self:CreateSpellbookPage(content)
     self.pages.enchanting = self:CreateEnchantingPage(content)
     self.pages.provider = self:CreateProviderPage(content)
+    self.pages.discovery = self:CreateProviderDiscoveryPage(content)
     self.pages.orders = self:CreateOrdersPage(content)
     self.pages.settings = self:CreateSettingsPage(content)
 
