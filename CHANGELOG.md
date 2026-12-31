@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1-alpha
+- Fixed Open Enchanting to use the base profession ID returned by profession information.
+- Kept the Enchanting catalogue visible after the Blizzard profession window closes.
+- Saved the last successful Enchanting scan in MageServicesDB, scoped to the current character, so the catalogue survives /reload without leaking across characters.
+- Restored cached Known, Missing and All recipe lists while Enchanting is closed or the live recipe list is loading.
+
 ## 0.5.0-alpha
 - Added a bundled local database of 226 Forever Enchanting recipes for skill 1–300.
 - Compared the full local recipe catalogue against the character's learned recipe IDs.
