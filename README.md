@@ -53,10 +53,10 @@ Discovery works through communication routes available to the player. It is not 
 Version 0.10.1-alpha adds an experimental custom-channel communication diagnostic:
 
 ```text
-/msvc channeltest
+/ad channeltest
 ```
 
-Run it on two online clients that both have ArcaneDesk installed. The test joins a temporary channel named `MageServicesTest`, broadcasts a probe, and automatically replies to probes from other ArcaneDesk clients in that channel.
+Run it on two online clients that both have ArcaneDesk installed. The test joins a temporary channel named `ArcaneDeskTest`, broadcasts a probe, and automatically replies to probes from other ArcaneDesk clients in that channel.
 
 This is only a diagnostic. Custom-channel delivery has not yet been confirmed across WoW Forever clients, and it does **not** provide a global player directory. Existing Guild, Group, Instance, and direct Whisper discovery remain separate.
 
@@ -64,11 +64,11 @@ This is only a diagnostic. Custom-channel delivery has not yet been confirmed ac
 
 | Command | Description |
 |---|---|
-| `/msvc` or `/mageservices` | Open or close the addon |
-| `/msvc reset` | Reset the main window position |
-| `/msvc test CharacterName` | Test direct addon-message communication with a player |
-| `/msvc channeltest` | Test custom-channel addon-message communication |
-| `/msvc help` | Show available commands |
+| `/ad` or `/ad` | Open or close the addon |
+| `/ad reset` | Reset the main window position |
+| `/ad test CharacterName` | Test direct addon-message communication with a player |
+| `/ad channeltest` | Test custom-channel addon-message communication |
+| `/ad help` | Show available commands |
 
 ## Compatibility
 
@@ -91,11 +91,11 @@ The test suite covers provider-summary generation, remote-order deduplication, a
 
 ## Installation
 
-1. Download the latest ZIP from the [ArcaneDesk repository](https://github.com/Maraxa93/MageServices).
-2. Extract the `MageServices` folder into `Interface/AddOns`.
-3. Make sure `MageServices.toc` is directly inside the `MageServices` folder.
+1. Download the latest ZIP from the [ArcaneDesk repository](https://github.com/Maraxa93/ArcaneDesk).
+2. Extract the `ArcaneDesk` folder into `Interface/AddOns`.
+3. Make sure `ArcaneDesk.toc` is directly inside the `ArcaneDesk` folder.
 4. Restart the game or type `/reload`.
-5. Enable **ArcaneDesk** in the AddOns list and type `/msvc`.
+5. Enable **ArcaneDesk** in the AddOns list and type `/ad`.
 
 ## Important notes and current limitations
 
