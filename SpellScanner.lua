@@ -1,6 +1,6 @@
 local addonName, ns = ...
-ns = ns or _G.MageServices or {}
-_G.MageServices = ns
+ns = ns or _G.ArcaneDesk or {}
+_G.ArcaneDesk = ns
 
 local FOOD_KEYS_BY_RANK = {
     "muffin", "bread", "rye", "pumpernickel", "sourdough", "sweetRoll", "cinnamonRoll",
@@ -401,7 +401,7 @@ local function GetLiveRecipeDescription(recipeID, name, kind)
 end
 
 -- The profession window is only the live data source. Keep the last successful comparison in
--- SavedVariables so closing that window (or reloading the UI) does not empty Mage Services.
+-- SavedVariables so closing that window (or reloading the UI) does not empty ArcaneDesk.
 local function GetEnchantingCache(self)
     if type(self.GetProfile) ~= "function" then return nil end
     local ok, profile = pcall(self.GetProfile, self)
@@ -1129,7 +1129,7 @@ function ns:ScanOpenProfessionRecipes(professionKey)
     }
 
     -- Cache the profession that is actually open, but do not change the
-    -- profession selected in Mage Services. Background TRADE_SKILL_* events
+    -- profession selected in ArcaneDesk. Background TRADE_SKILL_* events
     -- must never steal the catalogue selection from the user.
     self.ActiveProfessionKey = actualProfessionKey
     if self.ScanProfessions then self:ScanProfessions(true) end
