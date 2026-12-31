@@ -692,72 +692,165 @@ function ns:ScanProfessions(silent)
     }
 
     local api = C_TradeSkillUI
-    if not api
-        or type(api.GetAllProfessionTradeSkillLines) ~= "function"
-        or type(api.GetProfessionInfoBySkillLineID) ~= "function" then
-        result.message = "This client does not expose profession discovery APIs."
-        self.ProfessionScan = result
-        if not silent and self.RefreshUI then self:RefreshUI() end
-        return result
-    end
+    local hasLegacyProfessionList = type(GetProfessions) == "function"
+        and type(GetProfessionInfo) == "function"
+    local learnedProfessions = {}
 
-    local ok, skillLineIDs = pcall(api.GetAllProfessionTradeSkillLines)
-    if not ok or type(skillLineIDs) ~= "table" then
-        result.message = "Could not read the character's profession list."
-        self.ProfessionScan = result
-        if not silent and self.RefreshUI then self:RefreshUI() end
-        return result
-    end
+    -- GetProfessions returns the character's learned profession spell-tab indices.
+    -- Unlike GetAllProfessionTradeSkillLines, it does not enumerate every possible
+    -- profession skill line. It also exposes secondary professions on the Forever client.
+    if hasLegacyProfessionList then
+        local ok, primaryOne, primaryTwo, archaeology, fishing, cooking, firstAid = pcall(GetProfessions)
+        if ok then
+            result.available = true
+            local indices = {
+                { index = primaryOne, isPrimary = true },
+                { index = primaryTwo, isPrimary = true },
+                { index = archaeology, isPrimary = false },
+                { index = fishing, isPrimary = false },
+                { index = cooking, isPrimary = false },
+                { index = firstAid, isPrimary = false },
+            }
 
-    result.available = true
-    local byProfessionID = {}
+            for _, entry in ipairs(indices) do
+                local professionIndex = tonumber(entry.index)
+                if professionIndex then
+                    local infoOK, name, icon, skillLevel, maxSkillLevel, _, _, skillLineID =
+                        pcall(GetProfessionInfo, professionIndex)
 
-    for _, skillLineID in ipairs(skillLineIDs) do
-        local infoOK, info = pcall(api.GetProfessionInfoBySkillLineID, skillLineID)
-        if infoOK and type(info) == "table" then
-            local professionEnum = tonumber(info.profession)
-            local professionID = tonumber(info.parentProfessionID)
-                or tonumber(info.professionID)
-                or tonumber(info.skillLineID)
-                or tonumber(skillLineID)
-            local name = tostring(info.professionName or info.name
-                or PROFESSION_NAMES_BY_ENUM[professionEnum] or "")
-
-            if name ~= "" and professionID then
-                local key = tostring(professionID)
-                local skillLevel = tonumber(info.skillLevel) or 0
-                local maxSkillLevel = tonumber(info.maxSkillLevel) or 0
-                local isPrimary
-                if type(info.isPrimaryProfession) == "boolean" then
-                    isPrimary = info.isPrimaryProfession
-                else
-                    isPrimary = not SECONDARY_PROFESSION_ENUMS[professionEnum]
-                end
-
-                local profession = byProfessionID[key]
-                if not profession then
-                    profession = {
-                        key = key,
-                        name = name,
-                        professionID = professionID,
-                        skillLineID = tonumber(skillLineID) or professionID,
-                        professionEnum = professionEnum,
-                        isPrimary = isPrimary,
-                        skillLevel = skillLevel,
-                        maxSkillLevel = maxSkillLevel,
-                        skillLoaded = skillLevel > 0 and maxSkillLevel > 0,
-                        icon = PROFESSION_ICONS_BY_ENUM[professionEnum]
-                            or "Interface\\Icons\\INV_Misc_Book_09",
-                        recipeCount = nil,
-                    }
-                    byProfessionID[key] = profession
-                elseif skillLevel > profession.skillLevel then
-                    profession.skillLevel = skillLevel
-                    profession.maxSkillLevel = maxSkillLevel
-                    profession.skillLoaded = skillLevel > 0 and maxSkillLevel > 0
-                    profession.skillLineID = tonumber(skillLineID) or profession.skillLineID
+                    if infoOK and type(name) == "string" and name ~= "" then
+                        skillLineID = tonumber(skillLineID)
+                        if skillLineID then
+                            learnedProfessions[#learnedProfessions + 1] = {
+                                name = name,
+                                icon = icon,
+                                skillLevel = tonumber(skillLevel) or 0,
+                                maxSkillLevel = tonumber(maxSkillLevel) or 0,
+                                skillLineID = skillLineID,
+                                isPrimary = entry.isPrimary,
+                            }
+                        end
+                    end
                 end
             end
+        end
+    end
+
+    -- Compatibility fallback for clients without GetProfessions/GetProfessionInfo.
+    -- In this path, only professions with a positive trained skill are accepted;
+    -- zero-skill entries from the broad skill-line list are not shown as services.
+    if not result.available then
+        if not api
+            or type(api.GetAllProfessionTradeSkillLines) ~= "function"
+            or type(api.GetProfessionInfoBySkillLineID) ~= "function" then
+            result.message = "This client does not expose learned-profession discovery APIs."
+            self.ProfessionScan = result
+            if not silent and self.RefreshUI then self:RefreshUI() end
+            return result
+        end
+
+        local ok, skillLineIDs = pcall(api.GetAllProfessionTradeSkillLines)
+        if not ok or type(skillLineIDs) ~= "table" then
+            result.message = "Could not read the character's profession list."
+            self.ProfessionScan = result
+            if not silent and self.RefreshUI then self:RefreshUI() end
+            return result
+        end
+
+        result.available = true
+        for _, skillLineID in ipairs(skillLineIDs) do
+            local infoOK, info = pcall(api.GetProfessionInfoBySkillLineID, skillLineID)
+            if infoOK and type(info) == "table" then
+                local skillLevel = tonumber(info.skillLevel) or 0
+                local maxSkillLevel = tonumber(info.maxSkillLevel) or 0
+                if skillLevel > 0 and maxSkillLevel > 0 then
+                    local professionEnum = tonumber(info.profession)
+                    local name = tostring(info.professionName or info.name
+                        or PROFESSION_NAMES_BY_ENUM[professionEnum] or "")
+                    if name ~= "" then
+                        learnedProfessions[#learnedProfessions + 1] = {
+                            name = name,
+                            icon = PROFESSION_ICONS_BY_ENUM[professionEnum],
+                            skillLevel = skillLevel,
+                            maxSkillLevel = maxSkillLevel,
+                            skillLineID = tonumber(skillLineID),
+                            professionID = tonumber(info.parentProfessionID)
+                                or tonumber(info.professionID) or tonumber(skillLineID),
+                            professionEnum = professionEnum,
+                            isPrimary = type(info.isPrimaryProfession) == "boolean"
+                                and info.isPrimaryProfession
+                                or not SECONDARY_PROFESSION_ENUMS[professionEnum],
+                        }
+                    end
+                end
+            end
+        end
+    end
+
+    local byProfessionID = {}
+    for _, learned in ipairs(learnedProfessions) do
+        local info = nil
+        if api and type(api.GetProfessionInfoBySkillLineID) == "function" then
+            local infoOK, value = pcall(api.GetProfessionInfoBySkillLineID, learned.skillLineID)
+            if infoOK and type(value) == "table" then info = value end
+        end
+
+        local professionEnum = tonumber(info and info.profession)
+        if not professionEnum then
+            for enum, professionName in pairs(PROFESSION_NAMES_BY_ENUM) do
+                if Lower(professionName) == Lower(learned.name) then
+                    professionEnum = tonumber(enum)
+                    break
+                end
+            end
+        end
+
+        local professionID = tonumber(info and info.parentProfessionID)
+            or tonumber(info and info.professionID)
+            or tonumber(learned.professionID)
+            or tonumber(learned.skillLineID)
+        local name = tostring(info and (info.professionName or info.name) or learned.name)
+        local key = tostring(professionID or learned.skillLineID)
+        local skillLevel = learned.skillLevel
+        local maxSkillLevel = learned.maxSkillLevel
+
+        -- The C_TradeSkillUI record can provide a refreshed level, but only replace
+        -- the trusted learned-profession values when it returns a positive level.
+        if info then
+            local apiSkill = tonumber(info.skillLevel) or 0
+            local apiMaxSkill = tonumber(info.maxSkillLevel) or 0
+            if apiSkill > 0 then skillLevel = apiSkill end
+            if apiMaxSkill > 0 then maxSkillLevel = apiMaxSkill end
+        end
+
+        local isPrimary = learned.isPrimary
+        if info and type(info.isPrimaryProfession) == "boolean" then
+            isPrimary = info.isPrimaryProfession
+        end
+
+        local profession = byProfessionID[key]
+        if not profession then
+            profession = {
+                key = key,
+                name = name,
+                professionID = professionID,
+                skillLineID = tonumber(learned.skillLineID) or professionID,
+                professionEnum = professionEnum,
+                isPrimary = isPrimary == true,
+                isLearned = true,
+                skillLevel = skillLevel,
+                maxSkillLevel = maxSkillLevel,
+                skillLoaded = skillLevel > 0 and maxSkillLevel > 0,
+                icon = learned.icon or PROFESSION_ICONS_BY_ENUM[professionEnum]
+                    or "Interface\\Icons\\INV_Misc_Book_09",
+                recipeCount = nil,
+            }
+            byProfessionID[key] = profession
+        elseif skillLevel > profession.skillLevel then
+            profession.skillLevel = skillLevel
+            profession.maxSkillLevel = maxSkillLevel
+            profession.skillLoaded = skillLevel > 0 and maxSkillLevel > 0
+            profession.skillLineID = tonumber(learned.skillLineID) or profession.skillLineID
         end
     end
 
@@ -776,6 +869,14 @@ function ns:ScanProfessions(silent)
         if type(cache) == "table" and type(cache.recipes) == "table" then
             profession.recipeCount = #cache.recipes
             profession.recipesScannedAt = cache.scannedAt
+            if not profession.skillLoaded
+                and (tonumber(cache.skillLevel) or 0) > 0
+                and (tonumber(cache.maxSkillLevel) or 0) > 0 then
+                profession.skillLevel = tonumber(cache.skillLevel)
+                profession.maxSkillLevel = tonumber(cache.maxSkillLevel)
+                profession.skillLoaded = true
+                profession.skillCached = true
+            end
         end
 
         result.professions[#result.professions + 1] = profession
@@ -792,10 +893,10 @@ function ns:ScanProfessions(silent)
     end)
 
     if #result.professions == 0 then
-        result.message = "No learned professions were returned by the client."
+        result.message = "No trained professions found on this character."
     else
         result.message = string.format(
-            "Detected %d profession(s): %d primary and %d secondary.",
+            "Detected %d trained profession(s): %d primary and %d secondary.",
             #result.professions,
             result.primaryCount,
             result.secondaryCount
@@ -806,7 +907,6 @@ function ns:ScanProfessions(silent)
     if not silent and self.RefreshUI then self:RefreshUI() end
     return result
 end
-
 function ns:ScanOpenProfessionRecipes(professionKey)
     local api = C_TradeSkillUI
     if not api or type(api.GetFilteredRecipeIDs) ~= "function"
