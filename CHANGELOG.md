@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-alpha.1
+- Started the 1.0 release line while keeping the addon clearly marked as an alpha pre-release.
+- No functional changes; this version label marks the beginning of 1.0 alpha testing.
+
+
 ## 0.10.13-alpha
 - Made Overview metric cards wrap into responsive rows when the main window narrows.
 - Resized Provider Profile and Quick Actions panels to stay inside the Overview workspace.
