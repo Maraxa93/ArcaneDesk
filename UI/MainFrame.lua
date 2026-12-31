@@ -2737,6 +2737,13 @@ SlashCmdList.MAGESERVICES = function(message)
             print("|cffff5555Mage Services:|r Communication module is unavailable.")
         end
         return
+    elseif command == "channeltest" then
+        if ns.TestChannelCommunication then
+            ns:TestChannelCommunication()
+        else
+            print("|cffff5555Mage Services:|r Channel test is unavailable.")
+        end
+        return
     elseif command == "reset" then
         if InCombatLockdown and InCombatLockdown() then
             print("|cffffaa55Mage Services:|r Window position can only be reset outside combat.")
@@ -2757,7 +2764,8 @@ SlashCmdList.MAGESERVICES = function(message)
         print("|cffd9b46aMage Services commands:|r")
         print("/msvc - open or close Mage Services")
         print("/msvc reset - center the window and clear its saved position")
-        print("/msvc test CharacterName - test online addon communication")
+        print("/msvc test CharacterName - test direct addon communication")
+        print("/msvc channeltest - test custom-channel addon communication")
         return
     end
 
