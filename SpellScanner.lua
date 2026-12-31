@@ -818,6 +818,9 @@ function ns:ScanOpenProfessionRecipes(professionKey)
     if not ok or type(recipeIDs) ~= "table" then
         return false, "Could not read the currently open profession's recipe list."
     end
+    if #recipeIDs == 0 then
+        return false, "The profession is open, but no recipes are available yet. Try Rescan in a moment."
+    end
 
     local info
     if type(api.GetBaseProfessionInfo) == "function" then
@@ -885,11 +888,15 @@ function ns:OpenProfession(skillLineID, professionID, professionKey)
     self.ActiveProfessionKey = tostring(professionKey or openID)
     self.ActiveProfessionSkillLineID = tonumber(skillLineID)
     self.ActiveProfessionID = openID
+    self.currentProfessionCatalogKey = self.ActiveProfessionKey
 
     local function RefreshProfessionData()
         if ns.ScanProfessions then ns:ScanProfessions(true) end
         if ns.ScanOpenProfessionRecipes then
-            ns:ScanOpenProfessionRecipes(self.ActiveProfessionKey)
+            local loaded, result = ns:ScanOpenProfessionRecipes(self.ActiveProfessionKey)
+            if not loaded and ns.professionScanStatus then
+                ns.professionScanStatus:SetText(tostring(result or "Profession recipe scan is not ready yet."))
+            end
         elseif ns.RefreshUI then
             ns:RefreshUI()
         end
