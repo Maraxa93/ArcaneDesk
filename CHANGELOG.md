@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.4-alpha
+- Added in-game spell icons to Enchanting recipe rows when the client exposes the recipe spell texture.
+- Added Conjure Food and Conjure Water rank icons using their WoW Forever spell IDs.
+- Added destination-specific portal spell icons to the portal catalogue.
+- Added a cached icon lookup with C_Spell, legacy GetSpellTexture and GetSpellInfo fallbacks.
+
 ## 0.6.3-alpha
 - Added real cross-player addon-message registration using the MAGESVC prefix.
 - Added a two-way WHISPER PING/PONG connectivity test via /msvc test CharacterName.
