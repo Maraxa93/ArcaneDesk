@@ -475,7 +475,7 @@ function ns:CreateOverviewPage(parent)
     page:SetAllPoints(parent)
 
     Label(page, "Arcane command center", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 6, -8)
-    Label(page, "A clear view of your Mage services, offers and profession progress.",
+    Label(page, "A clear view of your service offers and profession progress.",
         "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 6, -34, 680)
 
     self.overviewWidgets = {
@@ -661,7 +661,7 @@ function ns:RefreshOverviewUI()
     widgets.provider.detail:SetText(providerStatus == "offline"
         and "Profile not accepting requests" or "Profile status saved locally")
     widgets.services.value:SetText(tostring(enabledServices))
-    widgets.services.detail:SetText("Mage services and professions enabled")
+    widgets.services.detail:SetText("Services and professions enabled")
     widgets.offers.value:SetText(tostring(activeOffers))
     widgets.offers.detail:SetText("Offers marked as visible")
     widgets.enchants.value:SetText(tostring(known) .. " / " .. (total > 0 and tostring(total) or "226"))
