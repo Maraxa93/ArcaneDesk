@@ -32,13 +32,13 @@ local function test(name, callback)
 end
 
 local ns = {}
-_G.MageServices = ns
+_G.ArcaneDesk = ns
 dofile("Modules/FoodWater.lua")
 dofile("Modules/Portals.lua")
 dofile("Database.lua")
 
 local function resetDatabase()
-    MageServicesDB = nil
+    ArcaneDeskDB = nil
     ns:InitializeDatabase()
 end
 
@@ -72,7 +72,7 @@ test("local orders validate required fields and support valid status changes", f
 end)
 
 test("reload converts persisted outgoing sending orders to unconfirmed", function()
-    MageServicesDB = {
+    ArcaneDeskDB = {
         profile = {
             orders = {
                 {
