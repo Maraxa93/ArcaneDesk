@@ -313,13 +313,17 @@ function ns:SetOrderStatus(orderID, status)
 end
 
 function ns:SetOrderGoldReceived(orderID, goldValue)
-    local amount = ParseGoldReceived(goldValue)
-    if amount == nil then
-        return false, "Enter a valid amount in gold (for example 12 or 12.50). Use 0 if no gold was received."
-    end
-
     for _, order in ipairs(self:GetOrders()) do
         if tostring(order.id) == tostring(orderID) then
+            if order.goldReceivedHundredths ~= nil then
+                return false, "Gold received has already been recorded and cannot be changed."
+            end
+
+            local amount = ParseGoldReceived(goldValue)
+            if amount == nil then
+                return false, "Enter a valid amount in gold (for example 12 or 12.50). Use 0 if no gold was received."
+            end
+
             local canReceiveGold = order.remote ~= true or order.role == "provider"
             if not canReceiveGold then
                 return false, "Gold received can only be recorded on the provider's order."

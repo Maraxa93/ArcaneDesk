@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.20-alpha
+- Removed the Edit Gold action from Order History.
+- Made each recorded gold receipt immutable in the database; repeated attempts to change an amount are rejected.
+- Kept a one-time Record Gold action for older completed orders that do not yet have a recorded receipt.
+- Added regression tests confirming receipts cannot be edited and legacy missing receipts can be recorded only once.
+
 ## 0.10.19-alpha
 - Added manual Gold Received entry when a provider completes an accepted order, including gold/silver amounts such as 12.50.
 - Added per-order receipt values and a Total Received figure in Order History, counting only completed provider-side and local orders.

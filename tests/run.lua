@@ -485,21 +485,39 @@ test("gold receipt validation and failed status sync do not complete an order", 
     assertTrue(sendReason ~= nil)
 end)
 
-test("completed order gold receipts can be corrected and total is recalculated", function()
+test("recorded gold receipts are immutable and cannot be edited", function()
     resetDatabase()
     ns.SendOrderStatus = function() return true end
     local ok, order = ns:AddRemoteOrder({
-        remoteID = "gold-edit", peer = "Customer", role = "provider",
+        remoteID = "gold-immutable", peer = "Customer", role = "provider",
         service = "Food", request = "Conjured food",
     })
     assertTrue(ok)
     assertTrue(ns:SetOrderStatus(order.id, "accepted"))
     assertTrue(ns:SetOrderGoldReceived(order.id, "10"))
     assertEqual(ns:GetTotalGoldReceived(), 1000)
-    assertTrue(ns:SetOrderGoldReceived(order.id, "8.75"))
+    local changed, reason = ns:SetOrderGoldReceived(order.id, "8.75")
+    assertFalse(changed, "a second receipt write must be rejected")
+    assertTrue(string.find(reason, "cannot be changed", 1, true) ~= nil)
     assertEqual(order.status, "completed")
-    assertEqual(order.goldReceivedHundredths, 875)
-    assertEqual(ns:GetTotalGoldReceived(), 875)
+    assertEqual(order.goldReceivedHundredths, 1000)
+    assertEqual(ns:GetTotalGoldReceived(), 1000)
+end)
+
+test("legacy completed orders without a receipt can record gold once", function()
+    resetDatabase()
+    local ok, order = ns:AddRemoteOrder({
+        remoteID = "gold-legacy", peer = "Customer", role = "provider",
+        service = "Portal", request = "Ironforge",
+    })
+    assertTrue(ok)
+    order.status = "completed"
+    local recorded, result = ns:SetOrderGoldReceived(order.id, "4.25")
+    assertTrue(recorded)
+    assertEqual(result.goldReceivedHundredths, 425)
+    local repeated = ns:SetOrderGoldReceived(order.id, "5")
+    assertFalse(repeated, "a legacy order receipt may only be recorded once")
+    assertEqual(order.goldReceivedHundredths, 425)
 end)
 
 test("buyers receive one notification for each valid remote order status change", function()

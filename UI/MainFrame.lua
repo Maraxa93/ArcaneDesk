@@ -2994,8 +2994,9 @@ function ns:RefreshOrdersUI()
             end)
             row.primary:Show()
             row.secondary:Show()
-        elseif status == "completed" and providerSideOrder and filter == "history" then
-            row.primary:SetText("Edit Gold")
+        elseif status == "completed" and providerSideOrder
+            and filter == "history" and order.goldReceivedHundredths == nil then
+            row.primary:SetText("Record Gold")
             row.primary:SetScript("OnClick", function()
                 ns:ShowGoldReceiptDialog(currentOrderID)
             end)
@@ -3891,6 +3892,9 @@ function ns:ShowGoldReceiptDialog(orderID)
     if order.status ~= "accepted" and order.status ~= "completed" then
         return false
     end
+    if order.goldReceivedHundredths ~= nil then
+        return false
+    end
 
     local frame = self.goldReceiptDialog
     if not frame then
@@ -3951,17 +3955,16 @@ function ns:ShowGoldReceiptDialog(orderID)
         self.goldReceiptDialog = frame
     end
 
-    local isEditing = order.status == "completed"
+    local isRecordingCompletedOrder = order.status == "completed"
     frame.orderID = order.id
-    frame.title:SetText(isEditing and "UPDATE GOLD RECEIVED" or "COMPLETE ORDER")
-    frame.confirm:SetText(isEditing and "SAVE AMOUNT" or "COMPLETE ORDER")
+    frame.title:SetText(isRecordingCompletedOrder and "RECORD GOLD RECEIVED" or "COMPLETE ORDER")
+    frame.confirm:SetText(isRecordingCompletedOrder and "RECORD GOLD" or "COMPLETE ORDER")
     frame.detail:SetText(
         tostring(order.service or "Service") .. "  ·  "
         .. tostring(order.buyer or order.peerDisplay or order.peer or "Customer")
         .. "  ·  " .. tostring(order.request or "")
     )
-    frame.amount:SetText(order.goldReceivedHundredths ~= nil
-        and string.format("%.2f", (tonumber(order.goldReceivedHundredths) or 0) / 100) or "")
+    frame.amount:SetText("")
     frame.message:SetText("")
     frame:Show()
     return true
