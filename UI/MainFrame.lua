@@ -121,8 +121,8 @@ function ns:CreateCatalogPage(parent)
         self.catalogRows[categoryID] = {}
         for rowIndex, item in ipairs(definitions) do
             local row = CreateFrame("Frame", nil, page)
-            row:SetSize(640, 43)
-            row:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -98 - ((rowIndex - 1) * 43))
+            row:SetSize(640, 41)
+            row:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -96 - ((rowIndex - 1) * 41))
 
             local name = Label(row, item.name, "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 0, -4, 200)
             local detail = Label(row, item.detail, "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 0, -22, 215)
@@ -181,7 +181,6 @@ function ns:RefreshCatalogUI()
             local config = settings[key]
             if config then
                 widgets.offer:SetText(config.enabled and "Offered" or "Hidden")
-                widgets.name:SetText(widgets.name:GetText())
                 if not widgets.price:HasFocus() then
                     widgets.price:SetText(config.price or "")
                 end
