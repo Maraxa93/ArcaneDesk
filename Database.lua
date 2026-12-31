@@ -16,6 +16,10 @@ function ns:InitializeDatabase()
 
     local provider = EnsureTable(profile, "provider")
     if type(provider.enabled) ~= "boolean" then provider.enabled = oldProviderEnabled end
+    if provider.status ~= "available" and provider.status ~= "busy" and provider.status ~= "offline" then
+        provider.status = provider.enabled and "available" or "offline"
+    end
+    provider.enabled = provider.status ~= "offline"
     if type(provider.displayName) ~= "string" then provider.displayName = "" end
     if type(provider.note) ~= "string" then provider.note = "" end
 
@@ -66,9 +70,20 @@ function ns:GetProfile()
     return MageServicesDB.profile
 end
 
-function ns:SetProviderEnabled(enabled)
-    self:GetProfile().provider.enabled = enabled == true
+function ns:SetProviderStatus(status)
+    if status ~= "available" and status ~= "busy" and status ~= "offline" then
+        return false
+    end
+
+    local provider = self:GetProfile().provider
+    provider.status = status
+    provider.enabled = status ~= "offline"
     self:RefreshUI()
+    return true
+end
+
+function ns:SetProviderEnabled(enabled)
+    return self:SetProviderStatus(enabled == true and "available" or "offline")
 end
 
 function ns:SetProviderDisplayName(displayName)
