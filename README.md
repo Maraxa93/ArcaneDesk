@@ -1,56 +1,114 @@
 # Mage Services
 
-A modular, community-oriented Mage service addon for World of Warcraft: Forever.
+**A service marketplace addon for World of Warcraft: Forever.**
 
-## Current status
+Mage Services helps players advertise in-game services, discover other providers, manage customer requests, and keep track of orders — all from an in-game interface.
 
-**0.5.0-alpha – complete local Enchanting catalogue with effects**
+> **Current release: 0.10.1-alpha**  
+> This project is in active alpha development. Features and communication routes may change as they are tested on WoW Forever.
 
-Includes:
-- Services, Catalog, Spellbook, Enchanting, Provider, Orders and Settings tabs
-- Local reference database of 226 Forever Enchanting recipes for interface build 1.60.1.71619 (Enchanting skill 1–300)
-- Comparison of the local catalogue against the character's learned Enchanting recipes
-- Known, Missing and All views
-- Effect descriptions under recipe names, requested from the live client with `C_Spell.GetSpellDescription`
-- Fallback descriptions for recipe spells where the client returns no description
-- Live search by localized/English recipe name, effect text, category, recipe ID and spell ID
-- Per-recipe offer toggles and advertised prices for recipes marked learned
-- SavedVariables persistence for provider settings, catalog entries and enchant offers
-- Automatic Mage spellbook scanning through Forever's `C_SpellBook` API
-- `/mageservices` and `/msvc` slash commands
+[![Version](https://img.shields.io/badge/version-0.10.1--alpha-c89b58)](https://github.com/Maraxa93/MageServices)
+[![Client](https://img.shields.io/badge/client-WoW%20Forever-7656a8)](https://github.com/Maraxa93/MageServices)
+[![Lua](https://img.shields.io/badge/Lua-5.1-blue)](https://www.lua.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+## What it does
+
+Mage Services brings provider profiles, service listings, discovery and order management together in one addon.
+
+### Provider profiles and service listings
+- Set a public display name, provider note and availability status: **Available**, **Busy** or **Offline**.
+- Advertise Mage services, learned professions and supported catalogue items.
+- Configure prices for individual services and offers.
+- Preview the information other players receive when they discover your provider profile.
+
+### Provider discovery
+- Scan your **Guild**, **Party**, **Raid** or **Instance** group for Mage Services providers.
+- Search for a specific player with a direct **Whisper** scan.
+- Review a discovered provider's status, professions, note and advertised offers.
+- Use a discovered provider's entry to start an online service request.
+- Provider results are session-based; they are not a permanent server-wide directory.
+
+### Online orders
+- Send service requests directly to another discovered provider.
+- Receive incoming requests in the Orders workspace.
+- Providers can **Accept**, **Decline**, **Complete** or **Cancel** requests.
+- Customers can cancel their own pending or accepted requests.
+- Order receipt and status changes are synchronized between the two clients over direct addon-message whispers.
+- Existing local/manual orders remain available alongside online orders.
+
+### Professions and item catalogue
+- Detect learned professions and scan profession skill and recipe data exposed by the client.
+- Browse cached profession recipes with Known, Missing and All views where supported.
+- Configure individual profession and recipe offers.
+- Manage the Enchanting reference catalogue, including recipe search and learned-recipe comparison.
+- Browse Mage Food, Water and Portal catalogue entries.
+- Use secure **Make** buttons for supported learned Mage spells. The addon does not cast spells automatically.
+
+## Communication and discovery limits
+
+The current discovery implementation uses WoW addon-message routes for Guild, Party, Raid, Instance and direct Whisper scans. A scan can only find clients reachable through the selected route.
+
+A **custom-channel communication diagnostic** is included in 0.10.1-alpha:
+
+```text
+/msvc channeltest
+```
+
+It attempts to join a temporary channel named `MageServicesTest`, broadcasts a test ping and waits for replies from other Mage Services clients in that same channel. This is a diagnostic only. **A server-wide public provider directory is not enabled yet**; custom-channel delivery must first be confirmed on live WoW Forever clients.
+
+## Installation
+
+1. Download the [latest Mage Services ZIP](https://github.com/Maraxa93/MageServices/archive/refs/heads/main.zip).
+2. Extract the archive.
+3. Place the `MageServices` folder in your WoW Forever client's `Interface/AddOns` directory.
+4. Make sure `MageServices.toc` is directly inside the `MageServices` folder.
+5. Enable **Mage Services** in the AddOns list and reload the UI with `/reload`.
+
+Open or close the addon with:
+
+```text
+/msvc
+```
+
+## Commands
+
+| Command | Description |
+|---|---|
+| `/msvc` | Open or close Mage Services |
+| `/msvc reset` | Reset the main window to the center of the screen |
+| `/msvc test CharacterName` | Test direct addon-message communication with a player |
+| `/msvc channeltest` | Test addon-message communication through the temporary custom channel |
+| `/msvc help` | Show available commands |
 
 ## Compatibility
 
-The TOC targets interface `16001`, matching the reported WoW Forever 1.60.1 build 71619. The addon uses Lua 5.1 and Forever's modern Mainline UI/API family.
+- **Game:** World of Warcraft: Forever
+- **Interface:** `16001`
+- **Tested client build:** `1.60.1.71619`
+- **Lua:** `5.1`
 
-## Local installation
+The addon uses the modern UI and API family exposed by the Forever client. Compatibility with other WoW clients or interface builds is not guaranteed.
 
-1. Place the folder named `MageServices` in the client's `Interface/AddOns` directory.
-2. Confirm that `MageServices.toc` is directly inside that folder.
-3. Restart the client, or type `/reload` if the addon is already installed.
-4. Enable Mage Services in the AddOns list and type `/msvc`.
+## Data and privacy notes
 
-## Enchanting catalogue notes
+- Provider settings, offers, recipe caches and order history are stored locally using SavedVariables.
+- Discovery results are held for the current session.
+- Online order and provider communication use WoW addon messages; the addon does not use an external account or web service.
+- Advertised prices are informational. Mage Services does not collect gold, initiate trades or complete transactions for players.
+- The addon does not automatically cast spells or perform protected actions.
 
-- The bundled catalogue contains 226 entries from the Forever Enchanting reference for build `1.60.1.71619`, covering recipe skill requirements through 300.
-- Entries include direct equipment enchants and related Enchanting crafts such as rods, wands and oils.
-- Recipe spell IDs are used as stable keys. The UI asks the client for the localized spell name and description at runtime.
-- The Known/Missing comparison uses the complete local catalogue against the recipe IDs and learned flags exposed by the open profession window. Where the client returns no learned flag, the addon uses presence in the learned recipe list as the signal.
-- Search matches name, English fallback name, effect description, category and IDs.
-- Offers and price fields are enabled only for recipes detected as learned.
+## Development
 
-## Other notes
+Mage Services is being developed and tested in small alpha releases. The [changelog](CHANGELOG.md) records changes between versions. Lua syntax is checked with GitHub Actions; in-game behavior still requires testing on WoW Forever clients.
 
-- Provider profiles and prices are stored locally. They are not published to other players yet.
-- The Orders tab is a placeholder. Cross-player discovery and order messaging are not implemented.
-- Price values are descriptive text only; the addon does not collect gold, initiate trades or perform protected actions.
-- The portal catalogue shows both factions' capitals. Only advertise portals the character can actually create.
+Feedback, bug reports and feature suggestions are welcome through [GitHub Issues](https://github.com/Maraxa93/MageServices/issues).
 
 ## Data references
 
-- Forever Enchanting catalogue: https://wowforevertalents.com/professions/enchanting/
-- Recipe ID/name cross-reference: CraftPath's Forever Enchanting data, https://github.com/GYPM4H/CraftPath
+- [WoW Forever Enchanting reference](https://wowforevertalents.com/professions/enchanting/)
+- [CraftPath Forever Enchanting data](https://github.com/GYPM4H/CraftPath)
 
 ## License
 
-MIT – see `LICENSE`.
+MIT. See [LICENSE](LICENSE).
