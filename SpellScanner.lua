@@ -259,6 +259,18 @@ local function GetEnchantingCache(self)
     return profile.enchantingCache
 end
 
+local function EnchantingCacheCharacterKey()
+    if type(UnitGUID) == "function" then
+        local guid = UnitGUID("player")
+        if type(guid) == "string" and guid ~= "" then return guid end
+    end
+    if type(UnitName) == "function" then
+        local name = UnitName("player")
+        if type(name) == "string" and name ~= "" then return name end
+    end
+    return nil
+end
+
 local function SaveEnchantingCache(self, result)
     if type(result) ~= "table" or type(result.recipes) ~= "table" or #result.recipes == 0 then
         return
@@ -284,6 +296,7 @@ local function SaveEnchantingCache(self, result)
     end
 
     cache.version = 1
+    cache.characterKey = EnchantingCacheCharacterKey()
     cache.catalogSize = #(self.EnchantDatabase and self.EnchantDatabase.recipes or {})
     cache.complete = result.complete == true
     cache.professionFound = result.professionFound == true
@@ -295,6 +308,11 @@ end
 local function RestoreEnchantingCache(self, result)
     local cache = GetEnchantingCache(self)
     if not cache or type(cache.recipes) ~= "table" or #cache.recipes == 0 then
+        return nil
+    end
+
+    local characterKey = EnchantingCacheCharacterKey()
+    if cache.characterKey and characterKey and cache.characterKey ~= characterKey then
         return nil
     end
 
@@ -382,8 +400,7 @@ function ns:ScanEnchantingRecipes()
     if type(database) ~= "table" or type(database.recipes) ~= "table"
         or #database.recipes == 0 then
         result.message = "The local Forever Enchanting database is missing."
-        self.EnchantingScan = result
-        return result
+        return PreserveEnchantingResults(self, result)
     end
 
     if not api then
