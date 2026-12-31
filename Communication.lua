@@ -303,7 +303,7 @@ function ns:InitializeCommunication()
     frame:RegisterEvent("CHAT_MSG_ADDON")
     frame:SetScript("OnEvent", function(_, event, prefix, message, channel, sender)
         if event ~= "CHAT_MSG_ADDON" or prefix ~= PREFIX then return end
-        if type(message) ~= "string" or type(sender) ~= "string" then return end
+        if type(message) ~= "string" or type(sender) ~= "string" or #message > 250 then return end
 
         local senderName = NormalizePlayerName(sender)
         if senderName == "" then return end
@@ -312,6 +312,7 @@ function ns:InitializeCommunication()
 
         local command, token = message:match("^([PA])|([%w%-]+)$")
         if command == "P" then
+            if channel ~= "WHISPER" then return end
             Print(sender .. " sent a communication test. Sending reply...")
             local sent, reason = SendWhisper(senderName, "A|" .. token)
             if sent then
@@ -321,6 +322,7 @@ function ns:InitializeCommunication()
             end
             return
         elseif command == "A" then
+            if channel ~= "WHISPER" then return end
             local pending = ns.pendingCommunicationTests and ns.pendingCommunicationTests[senderName]
             if pending and pending.token == token then
                 ns.pendingCommunicationTests[senderName] = nil
@@ -372,6 +374,14 @@ function ns:InitializeCommunication()
         local orderRemoteID, service, request, price = message:match(
             "^O|N|([%w%-]+)|([^|]*)|([^|]*)|([^|]*)$")
         if orderRemoteID then
+            if channel ~= "WHISPER" then return end
+            service = SafeField(service, 38)
+            request = SafeField(request, 108)
+            price = SafeField(price, 18)
+            if service == "" or request == "" then
+                SendWhisper(senderName, "O|R|" .. orderRemoteID .. "|rejected")
+                return
+            end
             local providerStatus = CurrentProviderStatus()
             if providerStatus == "offline" then
                 SendWhisper(senderName, "O|R|" .. orderRemoteID .. "|unavailable")
@@ -406,6 +416,7 @@ function ns:InitializeCommunication()
 
         local ackID, ackStatus = message:match("^O|R|([%w%-]+)|([%a]+)$")
         if ackID then
+            if channel ~= "WHISPER" then return end
             local order = FindRemoteOrder(ackID, senderName, "buyer")
             if order then
                 order.delivery = ackStatus
@@ -425,6 +436,7 @@ function ns:InitializeCommunication()
 
         local statusID, newStatus = message:match("^O|S|([%w%-]+)|([%a]+)$")
         if statusID then
+            if channel ~= "WHISPER" then return end
             local applied, orderOrReason = ns:ApplyRemoteOrderStatus(senderName, statusID, newStatus)
             if applied then
                 Print("Order " .. statusID .. " is now " .. string.upper(newStatus) .. ".")
@@ -436,6 +448,7 @@ function ns:InitializeCommunication()
 
         local heartbeatToken = message:match("^H|Q|([%w%-]+)$")
         if heartbeatToken then
+            if channel ~= "WHISPER" then return end
             local profile = ns:GetProfile()
             local provider = profile.provider or {}
             local displayName = SafeField(provider.displayName ~= "" and provider.displayName
@@ -448,6 +461,7 @@ function ns:InitializeCommunication()
         local pongToken, pongStatus, pongName = message:match(
             "^H|P|([%w%-]+)|([^|]*)|([^|]*)$")
         if pongToken then
+            if channel ~= "WHISPER" then return end
             local provider = ns.discoveredProviders and ns.discoveredProviders[senderName]
             local pending = provider and provider.heartbeatPending
             if provider and pending and pending.token == pongToken then
