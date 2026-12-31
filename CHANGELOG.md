@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.0.0-alpha.1
-- Started the 1.0 release line while keeping the addon clearly marked as an alpha pre-release.
-- No functional changes; this version label marks the beginning of 1.0 alpha testing.
+## 0.10.14-alpha
+- Continued pre-release development in the existing 0.10.x alpha version line.
+- No functional changes; version metadata only.
 
 
 ## 0.10.13-alpha
