@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0-alpha
+- Replaced the top tab strip with a persistent left-hand navigation sidebar.
+- Added a new Overview dashboard with provider, service, catalogue and Enchanting metrics.
+- Added quick actions from the dashboard to the main management pages.
+- Introduced a dark charcoal theme with restrained gold accents and custom flat buttons.
+- Increased the main window workspace to make room for the new navigation layout.
+
 ## 0.5.1-alpha
 - Fixed Open Enchanting to use the base profession ID returned by profession information.
 - Kept the Enchanting catalogue visible after the Blizzard profession window closes.
