@@ -176,6 +176,7 @@ function ns:AddRemoteOrder(order)
         remote = true,
         role = role,
         peer = NormalizeOrderPlayer(peer),
+        peerTarget = tostring(order.peerTarget or peer),
         peerDisplay = tostring(order.peerDisplay or peer),
         buyer = tostring(order.buyer or peer),
         service = tostring(order.service or "Service"),
@@ -245,7 +246,7 @@ function ns:SetOrderStatus(orderID, status)
                         or (order.status == "accepted" and status == "cancelled"))
                 if not roleAllowed then return false end
                 if not self.SendOrderStatus then return false end
-                local sent, reason = self:SendOrderStatus(order.peer, order.remoteID, status)
+                local sent, reason = self:SendOrderStatus(order.peerTarget or order.peer, order.remoteID, status)
                 if not sent then
                     if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
                         DEFAULT_CHAT_FRAME:AddMessage("|cffff5555Mage Services:|r Could not sync order status: " .. tostring(reason))
