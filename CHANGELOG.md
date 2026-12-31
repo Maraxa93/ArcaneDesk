@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.6-alpha
+- Added item rarity labels, multi-select rarity filters and rarity-first sorting to profession catalogues, including Enchanting.
+- Moved Enchanting out of Mage Services and into Profession Services alongside other learned professions.
+- Migrated existing Enchanting service visibility and price settings into the profession service profile.
+
+
 ## 0.10.5-alpha
 - Fixed overlapping service rows, profession summary and discovery footer in the Provider profile preview.
 - Reflowed enabled services and resized the profile panels based on visible rows and available workspace height.

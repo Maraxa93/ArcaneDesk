@@ -30,6 +30,27 @@ function ns:InitializeDatabase()
     if type(provider.note) ~= "string" then provider.note = "" end
 
     local oldServices = EnsureTable(profile, "services")
+    local professionServices = EnsureTable(profile, "professionServices")
+    local legacyEnchanting = oldServices.enchanting
+    if legacyEnchanting ~= nil then
+        local existing = professionServices["333"]
+        if type(existing) ~= "table" then
+            local enabled = type(legacyEnchanting) == "table"
+                and legacyEnchanting.enabled == true or legacyEnchanting == true
+            local price = type(legacyEnchanting) == "table"
+                and type(legacyEnchanting.price) == "string" and legacyEnchanting.price or ""
+            professionServices["333"] = { enabled = enabled, price = price }
+        elseif type(legacyEnchanting) == "table" then
+            if existing.enabled ~= true and legacyEnchanting.enabled == true then
+                existing.enabled = true
+            end
+            if (type(existing.price) ~= "string" or existing.price == "")
+                and type(legacyEnchanting.price) == "string" then
+                existing.price = legacyEnchanting.price
+            end
+        end
+    end
+
     local services = {}
     for _, serviceId in ipairs(self.ServiceOrder or {}) do
         local oldValue = oldServices[serviceId]

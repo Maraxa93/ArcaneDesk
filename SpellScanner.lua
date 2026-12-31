@@ -247,6 +247,36 @@ function ns:GetItemEquipmentSlot(itemID, itemLink)
     return GetItemEquipmentSlot(itemID, itemLink)
 end
 
+local pendingItemQualityLoads = {}
+
+local function GetItemQuality(itemID, itemLink)
+    itemID = tonumber(itemID)
+    if not itemID and type(itemLink) == "string" then
+        itemID = tonumber(itemLink:match("|Hitem:(%d+)") or itemLink:match("^item:(%d+)"))
+    end
+    if not itemID then return nil end
+
+    local getInfo = GetItemInfo or (C_Item and C_Item.GetItemInfo)
+    if type(getInfo) == "function" then
+        local ok, _, _, quality = pcall(getInfo, itemLink or itemID)
+        if ok and quality ~= nil then
+            pendingItemQualityLoads[itemID] = nil
+            return tonumber(quality)
+        end
+    end
+
+    local request = C_Item and C_Item.RequestLoadItemDataByID
+    if type(request) == "function" and not pendingItemQualityLoads[itemID] then
+        pendingItemQualityLoads[itemID] = true
+        pcall(request, itemID)
+    end
+    return nil
+end
+
+function ns:GetItemQuality(itemID, itemLink)
+    return GetItemQuality(itemID, itemLink)
+end
+
 local function GetRecipeTooltipData(api, recipeSpellID, recipeInfo)
     if type(api) ~= "table" then return nil, nil, nil end
 
@@ -286,7 +316,7 @@ local function GetRecipeTooltipData(api, recipeSpellID, recipeInfo)
     if not itemID and type(itemLink) == "string" then
         itemID = tonumber(itemLink:match("|Hitem:(%d+)") or itemLink:match("^item:(%d+)"))
     end
-    return itemID, itemLink, recipeLink
+    return itemID, itemLink, recipeLink, GetItemQuality(itemID, itemLink)
 end
 
 local function GetLiveRecipeDescription(recipeID, name, kind)
@@ -413,6 +443,7 @@ local function SaveEnchantingCache(self, result)
             itemID = tonumber(recipe.itemID),
             itemLink = recipe.itemLink,
             recipeLink = recipe.recipeLink,
+            itemQuality = tonumber(recipe.itemQuality),
             skill = tonumber(recipe.skill) or 0,
             category = tostring(recipe.category or ""),
             kind = tostring(recipe.kind or ""),
@@ -685,7 +716,7 @@ function ns:ScanEnchantingRecipes()
             local infoOK, info = pcall(api.GetRecipeInfo, recipeID)
             if infoOK and type(info) == "table" then liveInfo = info end
         end
-        local itemID, itemLink, recipeLink = GetRecipeTooltipData(api, recipeID, liveInfo)
+        local itemID, itemLink, recipeLink, itemQuality = GetRecipeTooltipData(api, recipeID, liveInfo)
         local recipe = {
             key = tostring(recipeID),
             recipeID = recipeID,
@@ -693,6 +724,7 @@ function ns:ScanEnchantingRecipes()
             itemID = itemID,
             itemLink = itemLink,
             recipeLink = recipeLink,
+            itemQuality = itemQuality,
             name = localizedName,
             englishName = dbRecipe.name,
             description = description,
@@ -1059,7 +1091,8 @@ function ns:ScanOpenProfessionRecipes(professionKey)
         local recipeOK, recipeInfo = pcall(api.GetRecipeInfo, recipeSpellID)
         if recipeOK and type(recipeInfo) == "table" then
             local recipeID = tonumber(recipeInfo.recipeID) or tonumber(recipeSpellID)
-            local itemID, itemLink, recipeLink = GetRecipeTooltipData(api, recipeSpellID, recipeInfo)
+            local itemID, itemLink, recipeLink, itemQuality =
+                GetRecipeTooltipData(api, recipeSpellID, recipeInfo)
             recipes[#recipes + 1] = {
                 id = recipeID,
                 spellID = tonumber(recipeSpellID),
@@ -1067,6 +1100,7 @@ function ns:ScanOpenProfessionRecipes(professionKey)
                 itemLink = itemLink,
                 recipeLink = recipeLink,
                 slot = GetItemEquipmentSlot(itemID, itemLink),
+                itemQuality = itemQuality,
                 name = tostring(recipeInfo.name or "Unknown recipe"),
                 icon = tonumber(recipeInfo.icon),
                 learned = recipeInfo.learned,
@@ -1305,6 +1339,7 @@ local registeredEvents = {
     "TRADE_SKILL_CLOSE",
     "TRADE_SKILL_LIST_UPDATE",
     "TRADE_SKILL_DATA_SOURCE_CHANGED",
+    "GET_ITEM_INFO_RECEIVED",
 }
 for _, eventName in ipairs(registeredEvents) do
     pcall(scannerEvents.RegisterEvent, scannerEvents, eventName)
@@ -1329,7 +1364,13 @@ local function RefreshEnchantingAfterProfessionUpdate()
     end
 end
 
-scannerEvents:SetScript("OnEvent", function(self, event)
+scannerEvents:SetScript("OnEvent", function(self, event, itemID, success)
+    if event == "GET_ITEM_INFO_RECEIVED" then
+        if itemID then pendingItemQualityLoads[tonumber(itemID)] = nil end
+        if success ~= false and ns.RefreshUI then ns:RefreshUI() end
+        return
+    end
+
     if event == "PLAYER_LOGIN" or event == "SPELLS_CHANGED"
         or event == "LEARNED_SPELL_IN_SKILL_LINE"
         or event == "SKILL_LINES_CHANGED" then

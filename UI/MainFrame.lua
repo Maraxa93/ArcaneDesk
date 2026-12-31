@@ -612,7 +612,6 @@ function ns:CreateServicesPage(parent)
     local serviceIcons = {
         foodWater = 587,
         portals = 10059,
-        enchanting = 7418,
     }
 
     for index, serviceId in ipairs(self.ServiceOrder or {}) do
@@ -1006,6 +1005,58 @@ function ns:RefreshSpellbookUI()
     self.spellbookChild:SetHeight(math.max(48, (#spells * rowHeight) + 8))
 end
 
+local RARITY_OPTIONS = {
+    { quality = 0, label = "Poor" },
+    { quality = 1, label = "Common" },
+    { quality = 2, label = "Uncommon" },
+    { quality = 3, label = "Rare" },
+    { quality = 4, label = "Epic" },
+    { quality = 5, label = "Legendary" },
+}
+local RARITY_NAMES = {
+    [0] = "Poor", [1] = "Common", [2] = "Uncommon",
+    [3] = "Rare", [4] = "Epic", [5] = "Legendary",
+}
+local function GetRecipeQuality(recipe)
+    if type(recipe) ~= "table" then return nil end
+    local quality = tonumber(recipe.itemQuality)
+    if quality == nil and tonumber(recipe.itemID) and ns.GetItemQuality then
+        quality = ns:GetItemQuality(recipe.itemID, recipe.itemLink)
+        recipe.itemQuality = quality
+    end
+    return quality
+end
+local function GetRarityColor(quality)
+    local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+    if color then
+        return color.r or color[1] or 1, color.g or color[2] or 1, color.b or color[3] or 1
+    end
+    local fallback = {
+        [0] = { 0.62, 0.62, 0.62 }, [1] = { 1, 1, 1 },
+        [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 },
+        [4] = { 0.64, 0.21, 0.93 }, [5] = { 1, 0.5, 0 },
+    }
+    local value = fallback[quality] or COLORS.muted
+    return value[1], value[2], value[3]
+end
+local function SetRecipeRarity(row, recipe)
+    local quality = GetRecipeQuality(recipe)
+    if quality ~= nil and RARITY_NAMES[quality] then
+        local r, g, b = GetRarityColor(quality)
+        row.name:SetTextColor(r, g, b)
+        row.rarity:SetText(string.upper(RARITY_NAMES[quality]))
+        row.rarity:SetTextColor(r, g, b)
+    else
+        row.name:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
+        row.rarity:SetText(tonumber(recipe and recipe.itemID) and "LOADING" or "NO OUTPUT")
+        row.rarity:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+    end
+end
+local function SetRarityButtonColor(button, quality)
+    local r, g, b = GetRarityColor(quality)
+    if button and button.label then button.label:SetTextColor(r, g, b) end
+end
+
 function ns:CreateEnchantingPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
@@ -1103,10 +1154,30 @@ function ns:CreateEnchantingPage(parent)
         self.enchantingSlotFilters[filterID] = button
     end
 
+    Label(page, "FILTER BY RARITY · MULTI-SELECT", "GameFontNormalSmall",
+        "TOPLEFT", page, "TOPLEFT", 8, -208)
+        :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+    self.enchantingRarityButtons = {}
+    self.currentEnchantRarityFilters = {}
+    for index, option in ipairs(RARITY_OPTIONS) do
+        local button = Button(page, option.label, 78, 22)
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 84), -230)
+        SetRarityButtonColor(button, option.quality)
+        local quality = option.quality
+        button:SetScript("OnClick", function()
+            local filters = self.currentEnchantRarityFilters or {}
+            if filters[quality] then filters[quality] = nil else filters[quality] = true end
+            self.currentEnchantRarityFilters = filters
+            if self.enchantingScroll then self.enchantingScroll:SetVerticalScroll(0) end
+            self:RefreshEnchantingUI()
+        end)
+        self.enchantingRarityButtons[option.quality] = button
+    end
+
     self.enchantingResultCount = Label(page, "", "GameFontHighlightSmall",
         "TOPRIGHT", page, "TOPRIGHT", -30, -123, 170)
 
-    local scroll, child = CreateScrollArea(page, -208, -28)
+    local scroll, child = CreateScrollArea(page, -260, -28)
     self.enchantingScroll = scroll
     self.enchantingChild = child
     child:SetWidth(700)
@@ -1115,6 +1186,7 @@ function ns:CreateEnchantingPage(parent)
         "GameFontHighlight", "TOPLEFT", child, "TOPLEFT", 12, -14, 590)
     self.currentEnchantFilter = "known"
     self.currentEnchantSlotFilter = "all"
+    self.currentEnchantRarityFilters = {}
     self.enchantingSearchQuery = ""
     return page
 end
@@ -1142,6 +1214,11 @@ function ns:RefreshEnchantingUI()
     end
     for slotID, button in pairs(self.enchantingSlotFilters or {}) do
         button:SetActive(slotID == (self.currentEnchantSlotFilter or "all"), true)
+    end
+    local rarityFilters = self.currentEnchantRarityFilters or {}
+    local rarityFilterActive = next(rarityFilters) ~= nil
+    for quality, button in pairs(self.enchantingRarityButtons or {}) do
+        button:SetActive(rarityFilters[quality] == true, true)
     end
 
     local sourceRecipes
@@ -1186,10 +1263,24 @@ function ns:RefreshEnchantingUI()
             .. " " .. tostring(recipe.recipeID or "")
             .. " " .. tostring(recipe.spellID or "")
         local matchesQuery = query == "" or searchable:find(query, 1, true) ~= nil
-        if slotMatches and matchesQuery then
+        local recipeQuality = GetRecipeQuality(recipe)
+        local matchesRarity = not rarityFilterActive
+            or (recipeQuality ~= nil and rarityFilters[recipeQuality] == true)
+        if slotMatches and matchesQuery and matchesRarity then
             table.insert(recipes, recipe)
         end
     end
+
+    table.sort(recipes, function(a, b)
+        local qualityA = GetRecipeQuality(a)
+        local qualityB = GetRecipeQuality(b)
+        if qualityA ~= qualityB then
+            if qualityA == nil then return false end
+            if qualityB == nil then return true end
+            return qualityA > qualityB
+        end
+        return string.lower(tostring(a.name or "")) < string.lower(tostring(b.name or ""))
+    end)
 
     if self.enchantingResultCount then
         self.enchantingResultCount:SetText(tostring(#recipes) .. " recipes shown")
@@ -1198,6 +1289,8 @@ function ns:RefreshEnchantingUI()
     local emptyText
     if #recipes == 0 and query ~= "" then
         emptyText = "No enchants match \"" .. query .. "\"."
+    elseif rarityFilterActive then
+        emptyText = "No Enchanting recipes match the selected rarity filters."
     elseif filter == "missing" and not complete then
         emptyText = "A complete missing-recipe list is not available. Open Enchanting and press Rescan."
     elseif slotFilter ~= "all" then
@@ -1249,6 +1342,9 @@ function ns:RefreshEnchantingUI()
 
             row.state = Label(row, "", "GameFontNormalSmall", "TOPRIGHT", row, "TOPRIGHT", -16, -13, 112)
             row.state:SetJustifyH("RIGHT")
+            row.rarity = Label(row, "", "GameFontNormalSmall",
+                "TOPRIGHT", row, "TOPRIGHT", -16, -34, 112)
+            row.rarity:SetJustifyH("RIGHT")
 
             row.offer = Button(row, "Hidden", 78, 24)
             row.offer:SetPoint("TOPLEFT", row, "TOPLEFT", 340, -42)
@@ -1284,6 +1380,7 @@ function ns:RefreshEnchantingUI()
         row.meta:SetText(
             tostring(recipe.category or "Recipe") .. "  ·  Skill " .. tostring(recipe.skill or "?")
         )
+        SetRecipeRarity(row, recipe)
         SetSpellIcon(row.icon, recipe.spellID or recipe.recipeID)
 
         if recipe.learned == true then
@@ -1379,6 +1476,25 @@ function ns:CreateProfessionCatalogPage(parent)
         "TOPLEFT", catalogue, "TOPLEFT", 8, -42)
         :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
     self.professionCatalogSlotButtons = {}
+
+    self.professionCatalogRarityLabel = Label(catalogue, "FILTER BY RARITY · MULTI-SELECT",
+        "GameFontNormalSmall", "TOPLEFT", catalogue, "TOPLEFT", 8, -125)
+    self.professionCatalogRarityLabel:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+    self.professionCatalogRarityButtons = {}
+    self.currentProfessionRarityFilters = {}
+    for index, option in ipairs(RARITY_OPTIONS) do
+        local button = Button(catalogue, option.label, 78, 22)
+        SetRarityButtonColor(button, option.quality)
+        local quality = option.quality
+        button:SetScript("OnClick", function()
+            local filters = self.currentProfessionRarityFilters or {}
+            if filters[quality] then filters[quality] = nil else filters[quality] = true end
+            self.currentProfessionRarityFilters = filters
+            if self.professionCatalogScroll then self.professionCatalogScroll:SetVerticalScroll(0) end
+            self:RefreshProfessionCatalogUI()
+        end)
+        self.professionCatalogRarityButtons[option.quality] = button
+    end
 
     self.professionCatalogFilters = {}
     local filterIDs = {
@@ -2101,7 +2217,22 @@ function ns:RefreshProfessionCatalogUI()
         button:SetActive(slotID == slotFilter, true)
     end
 
-    local filterY = -82 - (slotRows * 27) - 14
+    local rarityHeaderY = -82 - (slotRows * 27) - 6
+    self.professionCatalogRarityLabel:ClearAllPoints()
+    self.professionCatalogRarityLabel:SetPoint("TOPLEFT", self.professionCatalogPage,
+        "TOPLEFT", 8, rarityHeaderY)
+    local rarityFilters = self.currentProfessionRarityFilters or {}
+    for index, option in ipairs(RARITY_OPTIONS) do
+        local button = self.professionCatalogRarityButtons[option.quality]
+        if button then
+            button:ClearAllPoints()
+            button:SetPoint("TOPLEFT", self.professionCatalogPage, "TOPLEFT",
+                8 + ((index - 1) * 84), rarityHeaderY - 20)
+            button:SetActive(rarityFilters[option.quality] == true, true)
+        end
+    end
+
+    local filterY = rarityHeaderY - 50
     for index, filterID in ipairs({ "known", "missing", "all" }) do
         local button = self.professionCatalogFilters[filterID]
         if button then
@@ -2126,6 +2257,8 @@ function ns:RefreshProfessionCatalogUI()
 
     local recipes = {}
     local query = string.lower(tostring(self.professionCatalogSearchQuery or ""))
+    local rarityFilters = self.currentProfessionRarityFilters or {}
+    local rarityFilterActive = next(rarityFilters) ~= nil
     if cache and type(cache.recipes) == "table" then
         for _, recipe in ipairs(cache.recipes) do
             local learned = recipe.learned
@@ -2135,18 +2268,31 @@ function ns:RefreshProfessionCatalogUI()
                 or (filter == "all")
             local recipeSlot = GetRecipeSlot(recipe)
             local matchesSlot = slotFilter == "all" or recipeSlot == slotFilter
+            local recipeQuality = GetRecipeQuality(recipe)
+            local matchesRarity = not rarityFilterActive
+                or (recipeQuality ~= nil and rarityFilters[recipeQuality] == true)
             local searchable = string.lower(tostring(recipe.name or ""))
                 .. " " .. string.lower(tostring(recipe.description or ""))
                 .. " " .. string.lower(tostring(recipe.category or ""))
                 .. " " .. string.lower(recipeSlot)
                 .. " " .. tostring(recipe.id or recipe.spellID or "")
                 .. " " .. tostring(recipe.itemID or "")
+                .. " " .. string.lower(RARITY_NAMES[recipeQuality] or "")
             local matchesQuery = query == "" or searchable:find(query, 1, true) ~= nil
-            if show and matchesSlot and matchesQuery then table.insert(recipes, recipe) end
+            if show and matchesSlot and matchesQuery and matchesRarity then
+                table.insert(recipes, recipe)
+            end
         end
     end
 
     table.sort(recipes, function(a, b)
+        local qualityA = GetRecipeQuality(a)
+        local qualityB = GetRecipeQuality(b)
+        if qualityA ~= qualityB then
+            if qualityA == nil then return false end
+            if qualityB == nil then return true end
+            return qualityA > qualityB
+        end
         return string.lower(tostring(a.name or "")) < string.lower(tostring(b.name or ""))
     end)
 
@@ -2174,6 +2320,8 @@ function ns:RefreshProfessionCatalogUI()
             self.professionCatalogEmpty:SetText("No recipes match \"" .. query .. "\".")
         elseif slotFilter ~= "all" then
             self.professionCatalogEmpty:SetText("No recipes found for " .. slotFilter .. ".")
+        elseif rarityFilterActive then
+            self.professionCatalogEmpty:SetText("No recipes match the selected rarity filters.")
         elseif self.currentProfessionRecipeFilter == "missing" then
             self.professionCatalogEmpty:SetText("No missing recipes were returned by the open profession list.")
         else
@@ -2216,6 +2364,9 @@ function ns:RefreshProfessionCatalogUI()
             row.state = Label(row, "", "GameFontNormalSmall",
                 "TOPRIGHT", row, "TOPRIGHT", -12, -12, 92)
             row.state:SetJustifyH("RIGHT")
+            row.rarity = Label(row, "", "GameFontNormalSmall",
+                "TOPRIGHT", row, "TOPRIGHT", -12, -32, 92)
+            row.rarity:SetJustifyH("RIGHT")
 
             row.offer = Button(row, "Hidden", 76, 22)
             row.offer:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 360, 8)
@@ -2231,6 +2382,7 @@ function ns:RefreshProfessionCatalogUI()
         end
 
         row.name:SetText(tostring(recipe.name or "Unknown recipe"))
+        SetRecipeRarity(row, recipe)
         row.detail:SetText("Recipe ID  " .. tostring(recipe.id or recipe.spellID or "?")
             .. (recipe.itemID and ("  ·  Item ID  " .. tostring(recipe.itemID)) or "")
             .. "  ·  " .. GetRecipeSlot(recipe))
@@ -2466,12 +2618,8 @@ function ns:RefreshProfessionServicesUI()
     local professions = scan and scan.professions or {}
     local displayProfessions = {}
     for _, profession in ipairs(professions) do
-        -- Only professions confirmed by GetProfessions/GetProfessionInfo are services.
-        -- Enchanting already has a dedicated recipe workspace and legacy service card.
-        local name = string.lower(tostring(profession.name or ""))
-        if profession.isLearned == true
-            and not name:find("enchant", 1, true)
-            and tonumber(profession.professionID) ~= 333 then
+        -- Every learned profession is listed here, including Enchanting.
+        if profession.isLearned == true then
             displayProfessions[#displayProfessions + 1] = profession
         end
     end
@@ -2600,30 +2748,9 @@ function ns:RefreshUI()
     end
     local profile = self:GetProfile()
 
-    local enchantingProfession
-    for _, profession in ipairs((self.ProfessionScan and self.ProfessionScan.professions) or {}) do
-        if string.lower(tostring(profession.name or "")):find("enchant", 1, true)
-            or tonumber(profession.professionID) == 333 then
-            enchantingProfession = profession
-            break
-        end
-    end
-
     for id, widgets in pairs(self.serviceRows or {}) do
         local config = profile.services[id]
         if config then
-            if id == "enchanting" and self.ProfessionScan and self.ProfessionScan.available then
-                if widgets.row then widgets.row:SetShown(enchantingProfession ~= nil) end
-                if enchantingProfession and widgets.description then
-                    if enchantingProfession.skillLoaded then
-                        widgets.description:SetText("Skill " .. tostring(enchantingProfession.skillLevel)
-                            .. " / " .. tostring(enchantingProfession.maxSkillLevel)
-                            .. " · Recipe management in Professions > Enchanting.")
-                    else
-                        widgets.description:SetText("Profession detected · open Enchanting to load skill data.")
-                    end
-                end
-            end
             local enabled = config.enabled == true
             widgets.status:SetText(enabled and "AVAILABLE" or "OFFLINE")
             local color = enabled and COLORS.green or COLORS.muted
@@ -2633,9 +2760,7 @@ function ns:RefreshUI()
             end
             widgets.toggle:SetText(enabled and "Disable service" or "Enable service")
             widgets.toggle:SetActive(enabled, true)
-            if not widgets.price:HasFocus() then
-                widgets.price:SetText(config.price or "")
-            end
+            if not widgets.price:HasFocus() then widgets.price:SetText(config.price or "") end
         end
     end
 
@@ -2713,17 +2838,14 @@ function ns:RefreshUI()
 
         local activeProfessionNames = {}
         for _, profession in ipairs((self.ProfessionScan and self.ProfessionScan.professions) or {}) do
-            local name = string.lower(tostring(profession.name or ""))
-            if not name:find("enchant", 1, true) and tonumber(profession.professionID) ~= 333 then
-                local config = self:GetProfessionServiceConfig(profession.key)
-                if config and config.enabled then
-                    local professionLabel = tostring(profession.name)
-                    local professionPrice = tostring(config.price or "")
-                    if professionPrice ~= "" then
-                        professionLabel = professionLabel .. " (" .. professionPrice .. ")"
-                    end
-                    activeProfessionNames[#activeProfessionNames + 1] = professionLabel
+            local config = self:GetProfessionServiceConfig(profession.key)
+            if config and config.enabled then
+                local professionLabel = tostring(profession.name)
+                local professionPrice = tostring(config.price or "")
+                if professionPrice ~= "" then
+                    professionLabel = professionLabel .. " (" .. professionPrice .. ")"
                 end
+                activeProfessionNames[#activeProfessionNames + 1] = professionLabel
             end
         end
         if widgets.previewProfessions then
