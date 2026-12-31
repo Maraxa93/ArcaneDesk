@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.3-alpha
+- Added real cross-player addon-message registration using the MAGESVC prefix.
+- Added a two-way WHISPER PING/PONG connectivity test via /msvc test CharacterName.
+- Added clear feedback for send errors, messaging lockdown and test timeouts.
+- Kept marketplace discovery and order messaging disabled until the transport is verified in game.
+
 ## 0.6.2-alpha
 - Highlighted the currently selected Known, Missing or All filter in the Enchanting catalogue.
 - Removed the small marker glyph from the selected sidebar section while keeping its gold active state.
