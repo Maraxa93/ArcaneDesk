@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.3-alpha
+- Reset the window to screen center on upgrade from the previous off-screen position format.
+- Replaced header mouse-down/up handling with WoW's native drag-start/drag-stop lifecycle.
+- Kept the entire window clamped to the screen and added `/msvc reset` as a recovery command.
+- Saved the updated normalized position under a new SavedVariables key.
+
 ## 0.8.2-alpha
 - Fixed the main addon window returning to the screen center after being reopened or recreated.
 - Saved the main window's normalized screen position in character SavedVariables after dragging and when hiding.
