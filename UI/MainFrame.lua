@@ -1074,6 +1074,7 @@ end
 function ns:CreateProfessionCatalogPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
+    self.professionCatalogPage = page
 
     Label(page, "Profession catalogue", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
     Label(page, "Recipes loaded from the professions this character actually knows.",
@@ -1092,7 +1093,7 @@ function ns:CreateProfessionCatalogPage(parent)
 
     for index, filter in ipairs(filterIDs) do
         local button = Button(page, filter.label, 104, 24)
-        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 112), -164)
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 112), -172)
         local filterID = filter.id
         button:SetScript("OnClick", function()
             self.currentProfessionRecipeFilter = filterID
@@ -1103,10 +1104,10 @@ function ns:CreateProfessionCatalogPage(parent)
     end
 
     self.professionCatalogCount = Label(page, "0 recipes", "GameFontHighlightSmall",
-        "TOPRIGHT", page, "TOPRIGHT", -30, -170, 170)
+        "TOPRIGHT", page, "TOPRIGHT", -30, -178, 170)
     self.professionCatalogCount:SetJustifyH("RIGHT")
 
-    local scroll, child = CreateScrollArea(page, -194, -28)
+    local scroll, child = CreateScrollArea(page, -202, -28)
     self.professionCatalogScroll = scroll
     self.professionCatalogChild = child
     child:SetWidth(700)
@@ -1445,8 +1446,8 @@ function ns:RefreshProfessionCatalogUI()
         if not button then
             local column = (index - 1) % 6
             local rowIndex = math.floor((index - 1) / 6)
-            button = Button(self.professionCatalogChild:GetParent(), profession.name, 112, 24)
-            button:SetPoint("TOPLEFT", self.professionCatalogChild:GetParent(), "TOPLEFT",
+            button = Button(self.professionCatalogPage, profession.name, 112, 24)
+            button:SetPoint("TOPLEFT", self.professionCatalogPage, "TOPLEFT",
                 8 + (column * 118), -78 - (rowIndex * 30))
             button:SetScript("OnClick", function()
                 self.currentProfessionCatalogKey = key
@@ -1529,10 +1530,12 @@ function ns:RefreshProfessionCatalogUI()
 
     local rowHeight = 74
     local visibleKeys = {}
+    local selectedProfessionKey = selected and tostring(selected.key) or ""
     for index, recipe in ipairs(recipes) do
         local recipeKey = tostring(recipe.id or recipe.spellID or index)
-        visibleKeys[recipeKey] = true
-        local row = self.professionCatalogRows[recipeKey]
+        local rowKey = selectedProfessionKey .. ":" .. recipeKey
+        visibleKeys[rowKey] = true
+        local row = self.professionCatalogRows[rowKey]
         if not row then
             row = CreateFrame("Frame", nil, self.professionCatalogChild)
             row:SetSize(670, 66)
@@ -1562,7 +1565,7 @@ function ns:RefreshProfessionCatalogUI()
             row.save = Button(row, "Save", 60, 22)
             row.save:SetPoint("LEFT", row.price, "RIGHT", 8, 0)
 
-            self.professionCatalogRows[recipeKey] = row
+            self.professionCatalogRows[rowKey] = row
         end
 
         row.name:SetText(tostring(recipe.name or "Unknown recipe"))
