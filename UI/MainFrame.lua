@@ -799,6 +799,16 @@ function ns:RefreshUI()
         end
     end
 
+    if self.headerStatus then
+        local providerActive = profile.provider and profile.provider.enabled == true
+        self.headerStatus:SetText(providerActive and "PROVIDER AVAILABLE" or "PROVIDER OFFLINE")
+        self.headerStatus:SetTextColor(
+            providerActive and COLORS.green[1] or COLORS.muted[1],
+            providerActive and COLORS.green[2] or COLORS.muted[2],
+            providerActive and COLORS.green[3] or COLORS.muted[3]
+        )
+    end
+
     if self.providerWidgets then
         local provider = profile.provider
         self.providerWidgets.availability:SetText(provider.enabled and "Provider status: AVAILABLE (local)" or "Provider status: OFFLINE")
