@@ -1586,7 +1586,11 @@ function ns:RefreshProfessionCatalogUI()
         if recipe.learned == true and selected then
             local professionKey = tostring(selected.key)
             local currentRecipeKey = recipeKey
-            local offer = ns:GetProfessionRecipeOffer(professionKey, currentRecipeKey)
+            local profile = self:GetProfile()
+            local offerGroup = profile.professionRecipeOffers
+                and profile.professionRecipeOffers[professionKey]
+            local offer = type(offerGroup) == "table" and offerGroup[currentRecipeKey] or nil
+            if type(offer) ~= "table" then offer = { enabled = false, price = "" } end
             row.offer:Show()
             row.price:Show()
             row.save:Show()
