@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.11-alpha
+- Moved rarity labels beneath item details on the left side of recipe cards to prevent overlap with Save and offer controls.
+- Increased Enchanting recipe card height slightly to accommodate the rarity line cleanly.
+
+
 ## 0.10.10-alpha
 - Moved the Enchanting Open action to the shared top-right profession button, matching Open Tailoring.
 - Removed the duplicate lower Open Enchanting button and moved Rescan into the freed top-right position.

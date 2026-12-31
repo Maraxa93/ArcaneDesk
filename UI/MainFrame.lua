@@ -1314,12 +1314,12 @@ function ns:RefreshEnchantingUI()
         self.enchantingEmpty:Hide()
     end
 
-    local rowHeight = 90
+    local rowHeight = 102
     for index, recipe in ipairs(recipes) do
         local row = self.enchantingRows[recipe.key]
         if not row then
             row = CreateFrame("Frame", nil, self.enchantingChild)
-            row:SetSize(670, 82)
+            row:SetSize(670, 94)
             Background(row, COLORS.card)
             Outline(row)
 
@@ -1333,7 +1333,7 @@ function ns:RefreshEnchantingUI()
 
             row.tooltip = CreateFrame("Button", nil, row)
             row.tooltip:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
-            row.tooltip:SetSize(324, 82)
+            row.tooltip:SetSize(324, 94)
             row.tooltip:SetFrameLevel(row:GetFrameLevel() + 5)
             BindRecipeTooltip(row.tooltip)
 
@@ -1347,8 +1347,8 @@ function ns:RefreshEnchantingUI()
             row.state = Label(row, "", "GameFontNormalSmall", "TOPRIGHT", row, "TOPRIGHT", -16, -13, 112)
             row.state:SetJustifyH("RIGHT")
             row.rarity = Label(row, "", "GameFontNormalSmall",
-                "TOPRIGHT", row, "TOPRIGHT", -16, -34, 112)
-            row.rarity:SetJustifyH("RIGHT")
+                "TOPLEFT", row, "TOPLEFT", 68, -78, 120)
+            row.rarity:SetJustifyH("LEFT")
 
             row.offer = Button(row, "Hidden", 78, 24)
             row.offer:SetPoint("TOPLEFT", row, "TOPLEFT", 340, -42)
@@ -2474,8 +2474,8 @@ function ns:RefreshProfessionCatalogUI()
                 "TOPRIGHT", row, "TOPRIGHT", -12, -12, 92)
             row.state:SetJustifyH("RIGHT")
             row.rarity = Label(row, "", "GameFontNormalSmall",
-                "TOPRIGHT", row, "TOPRIGHT", -12, -32, 92)
-            row.rarity:SetJustifyH("RIGHT")
+                "TOPLEFT", row, "TOPLEFT", 64, -54, 120)
+            row.rarity:SetJustifyH("LEFT")
 
             row.offer = Button(row, "Hidden", 76, 22)
             row.offer:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 360, 8)
