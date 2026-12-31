@@ -37,7 +37,7 @@ local function GetSendFunction()
     return nil
 end
 
-local function SendWhisper(target, message)
+local function SendAddonMessage(chatType, target, message)
     if C_ChatInfo and type(C_ChatInfo.InChatMessagingLockdown) == "function"
         and C_ChatInfo.InChatMessagingLockdown() then
         return false, "Chat messaging is temporarily restricted by the game."
@@ -48,7 +48,7 @@ local function SendWhisper(target, message)
         return false, "This client does not expose the addon-message API."
     end
 
-    local ok, result = pcall(send, PREFIX, message, "WHISPER", target)
+    local ok, result = pcall(send, PREFIX, message, chatType, target)
     if not ok then
         return false, tostring(result)
     end
@@ -74,6 +74,108 @@ local function SendWhisper(target, message)
     end
 
     return true
+end
+
+local function SendWhisper(target, message)
+    return SendAddonMessage("WHISPER", target, message)
+end
+
+local function SafeField(value, limit)
+    value = tostring(value or "")
+    value = value:gsub("[|;]", "/"):gsub("[\r\n]", " ")
+    value = value:gsub("%s+", " "):match("^%s*(.-)%s*$") or ""
+    limit = tonumber(limit) or 40
+    if #value > limit then value = value:sub(1, limit) end
+    return value
+end
+
+local function BuildProviderSummary(token)
+    local profile = ns:GetProfile()
+    local provider = profile.provider or {}
+    local status = provider.status or (provider.enabled and "available" or "offline")
+    if status == "offline" then return nil end
+
+    local characterName = type(UnitName) == "function" and UnitName("player") or "Mage"
+    local displayName = SafeField(provider.displayName ~= "" and provider.displayName or characterName, 28)
+    local note = SafeField(provider.note, 32)
+
+    local professionParts = {}
+    for _, profession in ipairs((ns.ProfessionScan and ns.ProfessionScan.professions) or {}) do
+        if profession.isLearned == true then
+            local label = SafeField(profession.name, 18)
+            if profession.skillLoaded then
+                label = label .. " " .. tostring(tonumber(profession.skillLevel) or 0)
+            end
+            professionParts[#professionParts + 1] = label
+        end
+    end
+    local professions = SafeField(table.concat(professionParts, ", "), 42)
+
+    local offerParts = {}
+    local function AddOffer(label, price)
+        if #offerParts >= 4 then return end
+        label = SafeField(label, 18)
+        price = SafeField(price ~= "" and price or "Quote", 10)
+        if label ~= "" then offerParts[#offerParts + 1] = label .. ":" .. price end
+    end
+
+    for _, serviceID in ipairs(ns.ServiceOrder or {}) do
+        local setting = profile.services and profile.services[serviceID]
+        local service = ns.Services and ns.Services[serviceID]
+        if setting and setting.enabled and service then
+            AddOffer(service.name, setting.price or "")
+        end
+    end
+
+    local categoryOrder = { "food", "water", "portals" }
+    for _, category in ipairs(categoryOrder) do
+        local definitions = ns.Catalogs and ns.Catalogs[category] or {}
+        local settings = profile.catalog and profile.catalog[category] or {}
+        for _, item in ipairs(definitions) do
+            local config = settings[item.key]
+            if config and config.enabled then
+                AddOffer(item.name, config.price or "")
+            end
+        end
+    end
+
+    for _, profession in ipairs((ns.ProfessionScan and ns.ProfessionScan.professions) or {}) do
+        if profession.isLearned == true then
+            local config = profile.professionServices
+                and profile.professionServices[tostring(profession.key)]
+            if config and config.enabled then
+                AddOffer(profession.name, config.price or "")
+            end
+        end
+    end
+
+    local enchantCount = 0
+    for _, config in pairs(profile.enchantingOffers or {}) do
+        if type(config) == "table" and config.enabled then enchantCount = enchantCount + 1 end
+    end
+    if enchantCount > 0 then AddOffer("Enchanting x" .. tostring(enchantCount), "Quote") end
+
+    local offers = SafeField(table.concat(offerParts, ", "), 72)
+    if offers == "" then offers = "No active offers" end
+    local packet = table.concat({
+        "M", tostring(token), status, displayName, note, professions, offers,
+    }, "|")
+
+    -- Keep below WoW's 255-byte addon-message payload limit.
+    if #packet > 250 then
+        note = SafeField(note, 20)
+        professions = SafeField(professions, 30)
+        offers = SafeField(offers, 54)
+        packet = table.concat({
+            "M", tostring(token), status, displayName, note, professions, offers,
+        }, "|")
+    end
+    return packet
+end
+
+local function NewDiscoveryToken()
+    return tostring(math.floor((GetTime and GetTime() or 0) * 1000))
+        .. tostring(math.random(1000, 9999))
 end
 
 function ns:InitializeCommunication()
@@ -103,12 +205,12 @@ function ns:InitializeCommunication()
         if event ~= "CHAT_MSG_ADDON" or prefix ~= PREFIX then return end
         if type(message) ~= "string" or type(sender) ~= "string" then return end
 
-        local command, token = message:match("^([PA])|([%w%-]+)$")
-        if not command or not token then return end
-
         local senderName = NormalizePlayerName(sender)
         if senderName == "" then return end
+        local localName = NormalizePlayerName(type(UnitName) == "function" and UnitName("player") or "")
+        if senderName == localName then return end
 
+        local command, token = message:match("^([PA])|([%w%-]+)$")
         if command == "P" then
             Print(sender .. " sent a communication test. Sending reply...")
             local sent, reason = SendWhisper(senderName, "A|" .. token)
@@ -118,21 +220,129 @@ function ns:InitializeCommunication()
                 Print("Could not reply to " .. senderName .. ": " .. tostring(reason))
             end
             return
+        elseif command == "A" then
+            local pending = ns.pendingCommunicationTests and ns.pendingCommunicationTests[senderName]
+            if pending and pending.token == token then
+                ns.pendingCommunicationTests[senderName] = nil
+                Print("|cff55dd88SUCCESS:|r two-way communication with " .. sender .. " works.")
+            else
+                Print("Received a test reply from " .. sender .. ", but there is no matching pending test.")
+            end
+            return
         end
 
-        local pending = ns.pendingCommunicationTests and ns.pendingCommunicationTests[senderName]
-        if pending and pending.token == token then
-            ns.pendingCommunicationTests[senderName] = nil
-            Print("|cff55dd88SUCCESS:|r two-way communication with " .. sender .. " works.")
-        else
-            Print("Received a test reply from " .. sender .. ", but there is no matching pending test.")
+        local discoveryToken = message:match("^D|([%w%-]+)$")
+        if discoveryToken then
+            local response = BuildProviderSummary(discoveryToken)
+            if response then
+                local sent, reason = SendWhisper(senderName, response)
+                if sent then
+                    Print("Discovery request from " .. sender .. " answered.")
+                else
+                    Print("Could not answer discovery request from " .. sender .. ": " .. tostring(reason))
+                end
+            end
+            return
+        end
+
+        local responseToken, status, displayName, note, professions, offers =
+            message:match("^M|([%w%-]+)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$")
+        if responseToken then
+            local pending = ns.pendingProviderDiscovery
+                and ns.pendingProviderDiscovery[responseToken]
+            if not pending or channel ~= "WHISPER" then return end
+
+            if type(ns.discoveredProviders) ~= "table" then ns.discoveredProviders = {} end
+            ns.discoveredProviders[senderName] = {
+                player = sender,
+                displayName = displayName,
+                status = status == "busy" and "busy" or "available",
+                note = note,
+                professions = professions,
+                offers = offers,
+                lastSeen = GetTime and GetTime() or 0,
+                scanChannel = pending.channel,
+            }
+            pending.responses = (pending.responses or 0) + 1
+            Print("|cff55dd88Provider found:|r " .. displayName .. " (" .. sender .. ").")
+            if ns.RefreshProviderDiscoveryUI then ns:RefreshProviderDiscoveryUI() end
+            return
         end
     end)
 
     self.communicationFrame = frame
     self.pendingCommunicationTests = {}
+    self.pendingProviderDiscovery = {}
+    self.discoveredProviders = {}
     self.Protocol.enabled = true
     Print("Communication protocol ready (prefix " .. PREFIX .. ").")
+end
+
+function ns:StartProviderDiscovery(chatType, target)
+    if not self.Protocol or not self.Protocol.enabled then
+        Print("Communication is not initialized. Try /reload.")
+        return false
+    end
+
+    chatType = tostring(chatType or ""):upper()
+    if chatType ~= "PARTY" and chatType ~= "RAID"
+        and chatType ~= "GUILD" and chatType ~= "INSTANCE_CHAT"
+        and chatType ~= "WHISPER" then
+        return false, "Choose Party, Raid, Guild, Instance or a direct Whisper scan."
+    end
+
+    if chatType == "WHISPER" then
+        target = type(target) == "string" and target:match("^%s*(.-)%s*$") or ""
+        if target == "" then
+            Print("Enter a character name for a direct provider scan.")
+            return false
+        end
+    else
+        target = nil
+    end
+
+    local token = NewDiscoveryToken()
+    self.pendingProviderDiscovery[token] = {
+        channel = chatType,
+        startedAt = GetTime and GetTime() or 0,
+        responses = 0,
+    }
+    self.discoveredProviders = {}
+
+    local sent, reason = SendAddonMessage(chatType, target, "D|" .. token)
+    if not sent then
+        self.pendingProviderDiscovery[token] = nil
+        Print("Provider scan failed: " .. tostring(reason))
+        if self.RefreshProviderDiscoveryUI then self:RefreshProviderDiscoveryUI() end
+        return false, reason
+    end
+
+    local label = chatType == "WHISPER" and ("Whisper to " .. target) or chatType
+    self.discoveryStatus = "Scanning " .. label .. " for Mage Services providers..."
+    Print("Provider scan sent through " .. label .. ". Listening for responses for 10 seconds.")
+    if self.RefreshProviderDiscoveryUI then self:RefreshProviderDiscoveryUI() end
+
+    if C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(10, function()
+            local pending = self.pendingProviderDiscovery
+                and self.pendingProviderDiscovery[token]
+            if pending then
+                self.pendingProviderDiscovery[token] = nil
+                local count = pending.responses or 0
+                self.discoveryStatus = count > 0
+                    and (tostring(count) .. " provider(s) found via " .. label .. ".")
+                    or ("Scan finished. No Mage Services providers answered via " .. label .. ".")
+                if self.RefreshProviderDiscoveryUI then self:RefreshProviderDiscoveryUI() end
+            end
+        end)
+    end
+    return true
+end
+
+function ns:ClearDiscoveredProviders()
+    self.discoveredProviders = {}
+    self.discoveryStatus = "Provider list cleared."
+    if self.RefreshProviderDiscoveryUI then self:RefreshProviderDiscoveryUI() end
 end
 
 function ns:TestCommunication(target)
