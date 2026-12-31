@@ -2213,14 +2213,28 @@ function ns:CreateOrdersPage(parent)
     child:SetWidth(700)
     self.orderRows = {}
 
-    self.clearHistoryButton = Button(child, "Clear History", 112, 24)
-    self.clearHistoryButton:SetPoint("TOPRIGHT", child, "TOPRIGHT", -8, -6)
-    self.clearHistoryButton.background:SetColorTexture(0.34, 0.16, 0.16, 1)
-    self.clearHistoryButton.label:SetTextColor(1, 0.86, 0.84)
-    self.clearHistoryButton:SetScript("OnClick", function()
-        self:ShowClearHistoryConfirmation()
-    end)
-    self.clearHistoryButton:Hide()
+    self.historyPeriod = self.historyPeriod or "all"
+    self.historyPeriodButtons = {}
+    local historyPeriods = {
+        { id = "today", label = "Today", width = 76 },
+        { id = "week", label = "Last 7 Days", width = 96 },
+        { id = "month", label = "This Month", width = 96 },
+        { id = "all", label = "All Time", width = 84 },
+    }
+    local periodX = 8
+    for _, period in ipairs(historyPeriods) do
+        local button = Button(child, period.label, period.width, 24)
+        button:SetPoint("TOPLEFT", child, "TOPLEFT", periodX, -6)
+        local periodID = period.id
+        button:SetScript("OnClick", function()
+            self.historyPeriod = periodID
+            if self.ordersScroll then self.ordersScroll:SetVerticalScroll(0) end
+            self:RefreshOrdersUI()
+        end)
+        self.historyPeriodButtons[periodID] = button
+        button:Hide()
+        periodX = periodX + period.width + 6
+    end
 
     self.ordersEmptyPanel = CreatePanel(child, 560, 148, 70, -24, COLORS.card)
     local emptyAccent = self.ordersEmptyPanel:CreateTexture(nil, "ARTWORK")
@@ -2834,11 +2848,18 @@ function ns:RefreshOrdersUI()
     local filter = self.currentOrderFilter or "all"
     local visible = {}
 
+    local historyStart = filter == "history" and self:GetGoldReceivedPeriodStart(self.historyPeriod or "all") or nil
+    local historyNow = type(time) == "function" and time() or 0
     for _, order in ipairs(orders) do
         local status = tostring(order.status or "pending")
+        local isHistory = status == "completed" or status == "declined" or status == "cancelled"
+        local historyAt = tonumber(order.goldReceivedUpdatedAt)
+            or tonumber(order.updatedAt) or tonumber(order.createdAt)
+        local inHistoryPeriod = not historyStart
+            or (historyAt and historyAt >= historyStart and historyAt <= historyNow)
         local show = (filter == "all" and status == "pending")
             or (filter == "active" and status == "accepted")
-            or (filter == "history" and (status == "completed" or status == "declined" or status == "cancelled"))
+            or (filter == "history" and isHistory and inHistoryPeriod)
         if show then table.insert(visible, order) end
     end
 
@@ -2853,19 +2874,24 @@ function ns:RefreshOrdersUI()
     end
 
     if self.orderCount then
-        if filter == "history" and self.GetTotalGoldReceived then
-            local totalGold = self:GetTotalGoldReceived()
-            self.orderCount:SetText("TOTAL RECEIVED  ·  " .. FormatGoldReceived(totalGold))
+        if filter == "history" and self.GetGoldReceivedStats then
+            local totalGold, recordedOrders = self:GetGoldReceivedStats(self.historyPeriod or "all")
+            local periodLabel = (self.historyPeriod or "all") == "today" and "TODAY"
+                or (self.historyPeriod or "all") == "week" and "LAST 7 DAYS"
+                or (self.historyPeriod or "all") == "month" and "THIS MONTH" or "ALL TIME"
+            self.orderCount:SetText(periodLabel .. "  ·  " .. FormatGoldReceived(totalGold)
+                .. "  ·  " .. tostring(recordedOrders) .. " receipts")
         else
             self.orderCount:SetText(tostring(#visible) .. " shown  ·  "
                 .. tostring(pendingCount) .. " pending  ·  " .. tostring(activeCount) .. " active")
         end
     end
 
-    if self.clearHistoryButton then
-        self.clearHistoryButton:SetShown(filter == "history" and #visible > 0)
+    for periodID, button in pairs(self.historyPeriodButtons or {}) do
+        button:SetShown(filter == "history")
+        button:SetActive(periodID == (self.historyPeriod or "all"), true)
     end
-    local historyOffset = (filter == "history" and #visible > 0) and 34 or 0
+    local historyOffset = (filter == "history") and 34 or 0
 
     for filterID, button in pairs(self.orderFilters or {}) do
         button:SetActive(filterID == filter, true)
@@ -2873,10 +2899,10 @@ function ns:RefreshOrdersUI()
 
     if #visible == 0 then
         self.ordersEmptyTitle:SetText(filter == "active" and "NO ACCEPTED ORDERS"
-            or filter == "history" and "NO ORDER HISTORY YET"
+            or filter == "history" and "NO ORDERS IN THIS PERIOD"
             or "NO NEW REQUESTS")
         self.ordersEmptyDetail:SetText(filter == "active" and "Orders you accept will be listed here until they are completed or cancelled."
-            or filter == "history" and "Completed, declined and cancelled orders are kept here."
+            or filter == "history" and "Try another time period to view more completed, declined or cancelled orders."
             or "New online or local requests waiting for your response will appear here. Accept a request to move it into Accepted.")
         self.ordersEmptyPanel:Show()
         self.ordersChild:SetHeight(184)
@@ -3885,73 +3911,6 @@ function ns:ShowOrderStatusNotification(order, status, detail)
         status = status,
         detail = detail,
     })
-end
-
-function ns:ShowClearHistoryConfirmation()
-    if InCombatLockdown and InCombatLockdown() then
-        print("|cffffaa55Mage Services:|r Order history can only be cleared outside combat.")
-        return false
-    end
-
-    local historyCount = 0
-    for _, order in ipairs(self:GetOrders()) do
-        local status = type(order) == "table" and order.status or nil
-        if status == "completed" or status == "declined" or status == "cancelled" then
-            historyCount = historyCount + 1
-        end
-    end
-    if historyCount == 0 then return false end
-
-    local totalGold = self:GetTotalGoldReceived()
-    local frame = self.clearHistoryDialog
-    if not frame then
-        frame = CreateFrame("Frame", "MageServicesClearHistoryDialog", UIParent)
-        frame:SetSize(460, 218)
-        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 35)
-        frame:SetFrameStrata("DIALOG")
-        frame:SetFrameLevel(170)
-        frame:SetClampedToScreen(true)
-        frame:EnableMouse(true)
-        Background(frame, COLORS.card)
-        Outline(frame, { 0.52, 0.25, 0.23, 1 })
-
-        local header = frame:CreateTexture(nil, "BORDER")
-        header:SetHeight(42)
-        header:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-        header:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
-        SetTextureColor(header, COLORS.header)
-
-        frame.title = Label(frame, "CLEAR ORDER HISTORY?", "GameFontNormalLarge",
-            "TOPLEFT", frame, "TOPLEFT", 16, -14, 420)
-        frame.title:SetTextColor(COLORS.red[1], COLORS.red[2], COLORS.red[3])
-        frame.message = Label(frame, "", "GameFontHighlightSmall",
-            "TOPLEFT", frame, "TOPLEFT", 16, -62, 428)
-
-        frame.cancel = Button(frame, "KEEP HISTORY", 190, 30)
-        frame.cancel:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 12)
-        frame.cancel:SetScript("OnClick", function() frame:Hide() end)
-
-        frame.confirm = Button(frame, "CLEAR HISTORY", 190, 30)
-        frame.confirm:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 12)
-        frame.confirm.background:SetColorTexture(0.40, 0.14, 0.14, 1)
-        frame.confirm.label:SetTextColor(1, 0.86, 0.84)
-        frame.confirm:SetScript("OnClick", function()
-            local removed = ns:ClearOrderHistory()
-            frame:Hide()
-            print("|cffd9b46aMage Services:|r Cleared "
-                .. tostring(removed) .. " order history entries. Pending and accepted orders were kept.")
-        end)
-        self.clearHistoryDialog = frame
-    end
-
-    frame.message:SetText(
-        "This will permanently delete " .. tostring(historyCount)
-        .. " completed, declined, and cancelled orders.\n"
-        .. "Pending and accepted orders will be kept.\n"
-        .. "TOTAL RECEIVED (" .. FormatGoldReceived(totalGold) .. ") will also be reset."
-    )
-    frame:Show()
-    return true
 end
 
 function ns:ShowGoldReceiptDialog(orderID)
