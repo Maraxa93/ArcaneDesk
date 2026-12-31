@@ -628,7 +628,284 @@ function ns:ScanEnchantingRecipes()
     return result
 end
 
+local PROFESSION_NAMES_BY_ENUM = {
+    [0] = "First Aid",
+    [1] = "Blacksmithing",
+    [2] = "Leatherworking",
+    [3] = "Alchemy",
+    [4] = "Herbalism",
+    [5] = "Cooking",
+    [6] = "Mining",
+    [7] = "Tailoring",
+    [8] = "Engineering",
+    [9] = "Enchanting",
+    [10] = "Fishing",
+    [11] = "Skinning",
+    [12] = "Jewelcrafting",
+    [13] = "Inscription",
+    [14] = "Archaeology",
+}
+
+local PROFESSION_ICONS_BY_ENUM = {
+    [0] = "Interface\\Icons\\Trade_FirstAid",
+    [1] = "Interface\\Icons\\Trade_BlackSmithing",
+    [2] = "Interface\\Icons\\Trade_LeatherWorking",
+    [3] = "Interface\\Icons\\Trade_Alchemy",
+    [4] = "Interface\\Icons\\Trade_Herbalism",
+    [5] = "Interface\\Icons\\Trade_Cooking",
+    [6] = "Interface\\Icons\\Trade_Mining",
+    [7] = "Interface\\Icons\\Trade_Tailoring",
+    [8] = "Interface\\Icons\\Trade_Engineering",
+    [9] = "Interface\\Icons\\Trade_Enchanting",
+    [10] = "Interface\\Icons\\Trade_Fishing",
+    [11] = "Interface\\Icons\\Trade_Skinning",
+    [12] = "Interface\\Icons\\INV_Misc_Gem_01",
+    [13] = "Interface\\Icons\\INV_Inscription_Tradeskill01",
+    [14] = "Interface\\Icons\\Ability_Trade_Archaeology",
+}
+
+local SECONDARY_PROFESSION_ENUMS = {
+    [0] = true,
+    [5] = true,
+    [10] = true,
+}
+
+local function GetProfessionCharacterKey()
+    if type(UnitGUID) == "function" then
+        local guid = UnitGUID("player")
+        if type(guid) == "string" and guid ~= "" then return guid end
+    end
+    if type(UnitName) == "function" then
+        local name = UnitName("player")
+        if type(name) == "string" and name ~= "" then return name end
+    end
+    return "unknown-character"
+end
+
+function ns:ScanProfessions(silent)
+    local result = {
+        available = false,
+        professions = {},
+        primaryCount = 0,
+        secondaryCount = 0,
+        message = "Waiting for profession data...",
+    }
+
+    local api = C_TradeSkillUI
+    if not api
+        or type(api.GetAllProfessionTradeSkillLines) ~= "function"
+        or type(api.GetProfessionInfoBySkillLineID) ~= "function" then
+        result.message = "This client does not expose profession discovery APIs."
+        self.ProfessionScan = result
+        if not silent and self.RefreshUI then self:RefreshUI() end
+        return result
+    end
+
+    local ok, skillLineIDs = pcall(api.GetAllProfessionTradeSkillLines)
+    if not ok or type(skillLineIDs) ~= "table" then
+        result.message = "Could not read the character's profession list."
+        self.ProfessionScan = result
+        if not silent and self.RefreshUI then self:RefreshUI() end
+        return result
+    end
+
+    result.available = true
+    local byProfessionID = {}
+
+    for _, skillLineID in ipairs(skillLineIDs) do
+        local infoOK, info = pcall(api.GetProfessionInfoBySkillLineID, skillLineID)
+        if infoOK and type(info) == "table" then
+            local professionEnum = tonumber(info.profession)
+            local professionID = tonumber(info.parentProfessionID)
+                or tonumber(info.professionID)
+                or tonumber(info.skillLineID)
+                or tonumber(skillLineID)
+            local name = tostring(info.professionName or info.name
+                or PROFESSION_NAMES_BY_ENUM[professionEnum] or "")
+
+            if name ~= "" and professionID then
+                local key = tostring(professionID)
+                local skillLevel = tonumber(info.skillLevel) or 0
+                local maxSkillLevel = tonumber(info.maxSkillLevel) or 0
+                local isPrimary
+                if type(info.isPrimaryProfession) == "boolean" then
+                    isPrimary = info.isPrimaryProfession
+                else
+                    isPrimary = not SECONDARY_PROFESSION_ENUMS[professionEnum]
+                end
+
+                local profession = byProfessionID[key]
+                if not profession then
+                    profession = {
+                        key = key,
+                        name = name,
+                        professionID = professionID,
+                        skillLineID = tonumber(skillLineID) or professionID,
+                        professionEnum = professionEnum,
+                        isPrimary = isPrimary,
+                        skillLevel = skillLevel,
+                        maxSkillLevel = maxSkillLevel,
+                        skillLoaded = skillLevel > 0 and maxSkillLevel > 0,
+                        icon = PROFESSION_ICONS_BY_ENUM[professionEnum]
+                            or "Interface\\Icons\\INV_Misc_Book_09",
+                        recipeCount = nil,
+                    }
+                    byProfessionID[key] = profession
+                elseif skillLevel > profession.skillLevel then
+                    profession.skillLevel = skillLevel
+                    profession.maxSkillLevel = maxSkillLevel
+                    profession.skillLoaded = skillLevel > 0 and maxSkillLevel > 0
+                    profession.skillLineID = tonumber(skillLineID) or profession.skillLineID
+                end
+            end
+        end
+    end
+
+    for _, profession in pairs(byProfessionID) do
+        local cache
+        if type(self.GetProfile) == "function" then
+            local profileOK, profile = pcall(self.GetProfile, self)
+            if profileOK and type(profile) == "table" then
+                local cacheTable = profile.professionRecipeCache
+                local characterKey = GetProfessionCharacterKey()
+                cache = type(cacheTable) == "table"
+                    and cacheTable[characterKey .. ":" .. profession.key] or nil
+            end
+        end
+
+        if type(cache) == "table" and type(cache.recipes) == "table" then
+            profession.recipeCount = #cache.recipes
+            profession.recipesScannedAt = cache.scannedAt
+        end
+
+        result.professions[#result.professions + 1] = profession
+        if profession.isPrimary then
+            result.primaryCount = result.primaryCount + 1
+        else
+            result.secondaryCount = result.secondaryCount + 1
+        end
+    end
+
+    table.sort(result.professions, function(a, b)
+        if a.isPrimary ~= b.isPrimary then return a.isPrimary end
+        return Lower(a.name) < Lower(b.name)
+    end)
+
+    if #result.professions == 0 then
+        result.message = "No learned professions were returned by the client."
+    else
+        result.message = string.format(
+            "Detected %d profession(s): %d primary and %d secondary.",
+            #result.professions,
+            result.primaryCount,
+            result.secondaryCount
+        )
+    end
+
+    self.ProfessionScan = result
+    if not silent and self.RefreshUI then self:RefreshUI() end
+    return result
+end
+
+function ns:ScanOpenProfessionRecipes(professionKey)
+    local api = C_TradeSkillUI
+    if not api or type(api.GetFilteredRecipeIDs) ~= "function"
+        or type(api.GetRecipeInfo) ~= "function" then
+        return false, "This client does not expose the required recipe-list APIs."
+    end
+
+    local ok, recipeIDs = pcall(api.GetFilteredRecipeIDs)
+    if not ok or type(recipeIDs) ~= "table" then
+        return false, "Could not read the currently open profession's recipe list."
+    end
+
+    local info
+    if type(api.GetBaseProfessionInfo) == "function" then
+        local infoOK, value = pcall(api.GetBaseProfessionInfo)
+        if infoOK and type(value) == "table" then info = value end
+    end
+
+    local recipes = {}
+    local knownCount = 0
+    for _, recipeSpellID in ipairs(recipeIDs) do
+        local recipeOK, recipeInfo = pcall(api.GetRecipeInfo, recipeSpellID)
+        if recipeOK and type(recipeInfo) == "table" then
+            local recipeID = tonumber(recipeInfo.recipeID) or tonumber(recipeSpellID)
+            recipes[#recipes + 1] = {
+                id = recipeID,
+                spellID = tonumber(recipeSpellID),
+                name = tostring(recipeInfo.name or "Unknown recipe"),
+                icon = tonumber(recipeInfo.icon),
+                learned = recipeInfo.learned,
+            }
+            if recipeInfo.learned == true then knownCount = knownCount + 1 end
+        end
+    end
+
+    local profile = self:GetProfile()
+    if type(profile.professionRecipeCache) ~= "table" then
+        profile.professionRecipeCache = {}
+    end
+
+    local characterKey = GetProfessionCharacterKey()
+    local cacheKey = characterKey .. ":" .. tostring(professionKey or "current")
+    local now = type(time) == "function" and time() or 0
+    profile.professionRecipeCache[cacheKey] = {
+        professionKey = tostring(professionKey or ""),
+        professionName = info and tostring(info.professionName or info.name or "") or "",
+        skillLevel = info and tonumber(info.skillLevel) or 0,
+        maxSkillLevel = info and tonumber(info.maxSkillLevel) or 0,
+        scannedAt = now,
+        recipes = recipes,
+        knownCount = knownCount,
+    }
+
+    if self.ScanProfessions then self:ScanProfessions(true) end
+    if self.RefreshUI then self:RefreshUI() end
+    return true, #recipes
+end
+
+function ns:OpenProfession(skillLineID, professionID, professionKey)
+    local api = C_TradeSkillUI
+    if not api or type(api.OpenTradeSkill) ~= "function" then
+        return false, "The profession window API is unavailable."
+    end
+
+    local openID = tonumber(professionID) or tonumber(skillLineID)
+    if not openID then
+        return false, "The profession ID is unavailable."
+    end
+
+    -- OpenTradeSkill must execute directly inside this button's hardware event.
+    local opened = api.OpenTradeSkill(openID)
+    if not opened then
+        return false, "The game did not open this profession."
+    end
+
+    self.ActiveProfessionKey = tostring(professionKey or openID)
+    self.ActiveProfessionSkillLineID = tonumber(skillLineID)
+    self.ActiveProfessionID = openID
+
+    local function RefreshProfessionData()
+        if ns.ScanProfessions then ns:ScanProfessions(true) end
+        if ns.ScanOpenProfessionRecipes then
+            ns:ScanOpenProfessionRecipes(self.ActiveProfessionKey)
+        elseif ns.RefreshUI then
+            ns:RefreshUI()
+        end
+    end
+
+    if C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(0.6, RefreshProfessionData)
+    else
+        RefreshProfessionData()
+    end
+    return true
+end
+
 function ns:ScanSpellbook()
+    if self.ScanProfessions then self:ScanProfessions(true) end
+
     local result = {
         available = false,
         total = 0,
@@ -766,6 +1043,10 @@ end
 
 local function RefreshEnchantingAfterProfessionUpdate()
     local function Scan()
+        if ns.ScanProfessions then ns:ScanProfessions(true) end
+        if ns.ScanOpenProfessionRecipes and ns.ActiveProfessionKey then
+            ns:ScanOpenProfessionRecipes(ns.ActiveProfessionKey)
+        end
         if ns.ScanEnchantingRecipes then
             ns:ScanEnchantingRecipes()
             if ns.RefreshUI then ns:RefreshUI() end
