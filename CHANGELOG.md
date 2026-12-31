@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0-alpha
+- Replaced font-based provider and service status bullets with colored circle textures.
+- Added a persistent local Orders inbox with manually entered customer requests.
+- Added Pending, Accepted, and History order filters and Accept, Decline, Complete, and Cancel actions.
+- Persisted local order records in SavedVariables and guarded status transitions.
+- Kept online order delivery disabled until cross-client addon communication is confirmed.
+
 ## 0.6.9-alpha
 - Redesigned Provider as a profile editor and public-listing preview.
 - Added Available, Busy and Offline provider presence states with SavedVariables persistence.
