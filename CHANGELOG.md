@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0-alpha
+- Added automatic detection of learned primary and secondary professions through the Forever TradeSkillUI API.
+- Added dynamic profession service cards with skill level, profession type, per-profession offer toggle and price.
+- Added direct Open & Scan actions to refresh profession skill data and cache the visible recipe list.
+- Cached profession recipe snapshots per character and profession using GetFilteredRecipeIDs and GetRecipeInfo.
+- Preserved per-profession offers and prices in SavedVariables.
+- Included enabled profession services in the Overview count and local Provider preview.
+- Kept the existing Enchanting recipe catalogue and Mage Food/Water/Portal services intact.
+
 ## 0.7.4-alpha
 - Changed All Orders to show only new Pending requests.
 - Accepted orders now disappear from All Orders immediately and appear in the Accepted view.
