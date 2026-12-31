@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1-alpha
+- Reworked the Orders entry form into a clearer two-row layout with a wider request-details field.
+- Added a centered empty-inbox card with contextual messages for each order filter.
+- Adjusted Orders list placement and empty-state scroll height to use the workspace more cleanly.
+
 ## 0.7.0-alpha
 - Replaced font-based provider and service status bullets with colored circular textures masked by the built-in WoW portrait mask.
 - Added a persistent local Orders inbox with manually entered customer requests.
