@@ -1,9 +1,13 @@
 # Changelog
 
+## 0.6.2-alpha
+- Highlighted the currently selected Known, Missing or All filter in the Enchanting catalogue.
+- Removed the small marker glyph from the selected sidebar section while keeping its gold active state.
+
 ## 0.6.1-alpha
 - Improved window movement with explicit header mouse-down and mouse-up handling.
 - Disabled screen-edge clamping so the window can be positioned freely.
-- Made the selected sidebar section more visible with a stronger gold background, accent stripe, border lines and marker.
+- Made the selected sidebar section more visible with a stronger gold background, accent stripe and border lines.
 - Kept non-sidebar buttons centered while sidebar labels remain left-aligned.
 
 ## 0.6.0-alpha
