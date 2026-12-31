@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.2-alpha
+- Added live search to the Enchanting tab.
+- Search filters the selected Known, Missing or All list by recipe name, recipe ID or spell ID.
+- Added Clear button and matching-result count.
+- Fixed Enchanting OpenTradeSkill invocation to preserve the user hardware-event context.
+- Kept Missing count unknown when the client cannot prove that the returned recipe list is complete.
+
 ## 0.4.1-alpha
 - Added Known, Missing and All views to the Enchanting tab.
 - Enabled display of learned and unlearned profession recipes before scanning.
@@ -22,15 +29,12 @@
 - Added offer/hide toggles and independent price text for every catalog entry.
 - Added Classic food and water conjure ranks and faction capital portal destinations.
 - Added SavedVariables persistence and profile migration for per-item catalog settings.
-- Clarified that catalog entries were provider-selected and not yet spellbook-validated.
 
 ## 0.2.0-alpha
 - Added tabbed UI: Services, Provider, Orders and Settings.
 - Added provider availability, display name and short note fields.
 - Added enable/disable controls for Food & Water, Portals and Enchanting.
 - Added per-service advertised price fields and SavedVariables persistence.
-- Added migration from the 0.1.0-alpha profile structure.
-- Clarified that player discovery and order messaging are not active.
 
 ## 0.1.0-alpha
 - Initial project scaffold.
