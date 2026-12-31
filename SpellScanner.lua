@@ -1127,8 +1127,10 @@ function ns:ScanOpenProfessionRecipes(professionKey)
         knownCount = knownCount,
     }
 
+    -- Cache the profession that is actually open, but do not change the
+    -- profession selected in Mage Services. Background TRADE_SKILL_* events
+    -- must never steal the catalogue selection from the user.
     self.ActiveProfessionKey = actualProfessionKey
-    self.currentProfessionCatalogKey = actualProfessionKey
     if self.ScanProfessions then self:ScanProfessions(true) end
     if self.RefreshUI then self:RefreshUI() end
     return true, #recipes
@@ -1168,15 +1170,23 @@ function ns:OpenProfession(skillLineID, professionID, professionKey)
         pcall(api.SetOnlyShowAvailableForOrders, false)
     end
 
-    self.ActiveProfessionKey = tostring(professionKey or openID)
+    local requestedProfessionKey = tostring(professionKey or openID)
+    self.ProfessionOpenRequestToken = (self.ProfessionOpenRequestToken or 0) + 1
+    local requestToken = self.ProfessionOpenRequestToken
+    self.ActiveProfessionKey = requestedProfessionKey
     self.ActiveProfessionSkillLineID = tonumber(skillLineID)
     self.ActiveProfessionID = openID
-    self.currentProfessionCatalogKey = self.ActiveProfessionKey
+    self.currentProfessionCatalogKey = requestedProfessionKey
 
     local function RefreshProfessionData()
+        -- A delayed scan from a previous click must not override a newer selection.
+        if self.ProfessionOpenRequestToken ~= requestToken
+            or tostring(self.currentProfessionCatalogKey or "") ~= requestedProfessionKey then
+            return
+        end
         if ns.ScanProfessions then ns:ScanProfessions(true) end
         if ns.ScanOpenProfessionRecipes then
-            local loaded, result = ns:ScanOpenProfessionRecipes(self.ActiveProfessionKey)
+            local loaded, result = ns:ScanOpenProfessionRecipes(requestedProfessionKey)
             if not loaded and ns.professionScanStatus then
                 ns.professionScanStatus:SetText(tostring(result or "Profession recipe scan is not ready yet."))
             end

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.7-alpha
+- Fixed profession catalogue selection being reset by background scans and stale delayed Open/scan callbacks.
+- Added an in-catalogue Open [Profession] button for the selected non-Enchanting profession.
+
+
 ## 0.10.6-alpha
 - Added item rarity labels, multi-select rarity filters and rarity-first sorting to profession catalogues, including Enchanting.
 - Moved Enchanting out of Mage Services and into Profession Services alongside other learned professions.

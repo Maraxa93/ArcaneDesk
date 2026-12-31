@@ -2,7 +2,7 @@
 ## Title: Mage Services
 ## Notes: Universal Mage Services marketplace for WoW Forever
 ## Author: Maraxa93
-## Version: 0.10.6-alpha
+## Version: 0.10.7-alpha
 ## IconTexture: Interface\AddOns\MageServices\assets\Mage-Services-Icon
 ## SavedVariables: MageServicesDB
 
