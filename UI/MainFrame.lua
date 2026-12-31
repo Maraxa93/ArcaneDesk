@@ -393,6 +393,17 @@ function ns:RefreshOverviewUI()
     for _, setting in pairs(profile.enchantingOffers or {}) do
         if type(setting) == "table" and setting.enabled then activeOffers = activeOffers + 1 end
     end
+    for professionKey, offers in pairs(profile.professionRecipeOffers or {}) do
+        local professionService = profile.professionServices
+            and profile.professionServices[professionKey]
+        if professionService and professionService.enabled then
+            for _, setting in pairs(offers or {}) do
+                if type(setting) == "table" and setting.enabled then
+                    activeOffers = activeOffers + 1
+                end
+            end
+        end
+    end
 
     local known = #(self.KnownEnchantingRecipes or {})
     local total = #(self.EnchantingRecipes or {})
