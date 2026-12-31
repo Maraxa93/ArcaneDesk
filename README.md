@@ -1,6 +1,6 @@
 # ArcaneDesk
 
-![ArcaneDesk icon](assets/Mage-Services-Icon.svg)
+![ArcaneDesk icon](assets/ArcaneDesk-Icon.svg)
 
 A modular, community-driven service marketplace addon for **World of Warcraft: Forever**. ArcaneDesk lets players publish profession and crafting offers, discover other providers, and manage service requests without leaving the game.
 
