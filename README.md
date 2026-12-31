@@ -1,8 +1,8 @@
-# Mage Services
+# ArcaneDesk
 
-![Mage Services icon](assets/Mage-Services-Icon.svg)
+![ArcaneDesk icon](assets/Mage-Services-Icon.svg)
 
-A modular, community-driven service marketplace addon for **World of Warcraft: Forever**. Mage Services lets players publish profession and crafting offers, discover other providers, and manage service requests without leaving the game.
+A modular, community-driven service marketplace addon for **World of Warcraft: Forever**. ArcaneDesk lets players publish profession and crafting offers, discover other providers, and manage service requests without leaving the game.
 
 <sub>Current development version: **0.10.22-alpha** · WoW Forever interface **16001** · Lua **5.1**</sub>
 
@@ -33,7 +33,7 @@ Discovery works through communication routes available to the player. It is not 
 - Review pending, active, and completed or declined order history.
 - Record the actual gold received once when completing provider-side orders and view the total in Order History; recorded amounts cannot be edited, and amounts are manually entered and are not verified by the addon.
 - Clear completed, declined, and cancelled history entries with a confirmation prompt; pending and accepted orders are preserved.
-- Online order messages use direct addon-message whispers; both players need Mage Services installed and must be online.
+- Online order messages use direct addon-message whispers; both players need ArcaneDesk installed and must be online.
 
 ### Profession and item catalogues
 - Detect learned professions and inspect available recipe data.
@@ -56,7 +56,7 @@ Version 0.10.1-alpha adds an experimental custom-channel communication diagnosti
 /msvc channeltest
 ```
 
-Run it on two online clients that both have Mage Services installed. The test joins a temporary channel named `MageServicesTest`, broadcasts a probe, and automatically replies to probes from other Mage Services clients in that channel.
+Run it on two online clients that both have ArcaneDesk installed. The test joins a temporary channel named `MageServicesTest`, broadcasts a probe, and automatically replies to probes from other ArcaneDesk clients in that channel.
 
 This is only a diagnostic. Custom-channel delivery has not yet been confirmed across WoW Forever clients, and it does **not** provide a global player directory. Existing Guild, Group, Instance, and direct Whisper discovery remain separate.
 
@@ -91,15 +91,15 @@ The test suite covers provider-summary generation, remote-order deduplication, a
 
 ## Installation
 
-1. Download the latest ZIP from the [Mage Services repository](https://github.com/Maraxa93/MageServices).
+1. Download the latest ZIP from the [ArcaneDesk repository](https://github.com/Maraxa93/MageServices).
 2. Extract the `MageServices` folder into `Interface/AddOns`.
 3. Make sure `MageServices.toc` is directly inside the `MageServices` folder.
 4. Restart the game or type `/reload`.
-5. Enable **Mage Services** in the AddOns list and type `/msvc`.
+5. Enable **ArcaneDesk** in the AddOns list and type `/msvc`.
 
 ## Important notes and current limitations
 
-- Mage Services is an **alpha** project. Features should be tested in-game before relying on them.
+- ArcaneDesk is an **alpha** project. Features should be tested in-game before relying on them.
 - There is no central server or persistent global registry of addon users. Discovery currently uses in-game addon-message routes.
 - The custom-channel diagnostic is experimental; a successful local send does not by itself prove that another client received it.
 - Prices are descriptive text only. The addon does not collect gold, initiate trades, or process payments.
