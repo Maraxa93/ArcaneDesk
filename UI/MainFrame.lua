@@ -321,6 +321,23 @@ function ns:CreateEnchantingPage(parent)
         end
     end)
 
+    Label(page, "Search", "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 8, -88)
+    local search = EditBox(page, 245, 64)
+    search:SetPoint("TOPLEFT", page, "TOPLEFT", 62, -82)
+    search:SetText("")
+    search:SetScript("OnTextChanged", function(self)
+        ns.enchantingSearchQuery = string.lower(self:GetText() or "")
+        ns:RefreshEnchantingUI()
+    end)
+    self.enchantingSearchBox = search
+
+    local clearSearch = Button(page, "Clear", 64, 23)
+    clearSearch:SetPoint("LEFT", search, "RIGHT", 8, 0)
+    clearSearch:SetScript("OnClick", function()
+        search:SetText("")
+        search:ClearFocus()
+    end)
+
     self.enchantingFilters = {}
     local filters = {
         { id = "known", label = "Known" },
@@ -330,7 +347,7 @@ function ns:CreateEnchantingPage(parent)
 
     for index, filter in ipairs(filters) do
         local button = Button(page, filter.label, 112, 23)
-        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 120), -82)
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 120), -113)
         local filterID = filter.id
         button:SetScript("OnClick", function()
             self.currentEnchantFilter = filterID
@@ -339,12 +356,15 @@ function ns:CreateEnchantingPage(parent)
         self.enchantingFilters[filterID] = button
     end
 
-    local scroll, child = CreateScrollArea(page, -112, -28)
+    self.enchantingResultCount = Label(page, "", "GameFontHighlightSmall", "TOPRIGHT", page, "TOPRIGHT", -30, -119, 170)
+
+    local scroll, child = CreateScrollArea(page, -144, -28)
     self.enchantingScroll = scroll
     self.enchantingChild = child
     self.enchantingRows = {}
     self.enchantingEmpty = Label(child, "No recipes in this view. Open Enchanting and press Rescan.", "GameFontHighlight", "TOPLEFT", child, "TOPLEFT", 4, -4, 560)
     self.currentEnchantFilter = "known"
+    self.enchantingSearchQuery = ""
     return page
 end
 
@@ -354,7 +374,6 @@ function ns:RefreshEnchantingUI()
     local scan = self.EnchantingScan
     local known = self.KnownEnchantingRecipes or {}
     local missing = self.MissingEnchantingRecipes or {}
-    local unknown = scan and scan.unknownRecipes or {}
     local all = self.EnchantingRecipes or {}
 
     self.enchantingStatus:SetText(scan and scan.message or "Open Enchanting to scan recipes.")
@@ -367,17 +386,34 @@ function ns:RefreshEnchantingUI()
     end
 
     local filter = self.currentEnchantFilter or "known"
-    local recipes
+    local sourceRecipes
     if filter == "missing" then
-        recipes = missing
+        sourceRecipes = missing
     elseif filter == "all" then
-        recipes = all
+        sourceRecipes = all
     else
-        recipes = known
+        sourceRecipes = known
+    end
+
+    local query = string.lower(self.enchantingSearchQuery or "")
+    local recipes = {}
+    for _, recipe in ipairs(sourceRecipes) do
+        local searchable = string.lower(tostring(recipe.name or ""))
+            .. " " .. tostring(recipe.recipeID or "")
+            .. " " .. tostring(recipe.spellID or "")
+        if query == "" or searchable:find(query, 1, true) then
+            table.insert(recipes, recipe)
+        end
+    end
+
+    if self.enchantingResultCount then
+        self.enchantingResultCount:SetText(tostring(#recipes) .. " shown")
     end
 
     local emptyText
-    if filter == "missing" and not complete then
+    if #recipes == 0 and query ~= "" then
+        emptyText = "No enchants match \"" .. query .. "\"."
+    elseif filter == "missing" and not complete then
         emptyText = "A complete missing-recipe list is not available. Open Enchanting and press Rescan."
     elseif filter == "missing" then
         emptyText = "No missing Enchanting recipes detected."
