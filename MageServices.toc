@@ -2,7 +2,7 @@
 ## Title: Mage Services
 ## Notes: Universal Mage Services marketplace for WoW Forever
 ## Author: Maraxa93
-## Version: 0.8.2-alpha
+## Version: 0.8.3-alpha
 ## SavedVariables: MageServicesDB
 
 Core.lua
