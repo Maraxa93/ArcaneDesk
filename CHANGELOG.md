@@ -93,7 +93,7 @@
 
 ## 0.10.6-alpha
 - Added item rarity labels, multi-select rarity filters and rarity-first sorting to profession catalogues, including Enchanting.
-- Moved Enchanting out of Mage Services and into Profession Services alongside other learned professions.
+- Moved Enchanting out of ArcaneDesk and into Profession Services alongside other learned professions.
 - Migrated existing Enchanting service visibility and price settings into the profession service profile.
 
 
@@ -117,12 +117,12 @@
 ## 0.10.2-alpha
 - Moved Enchanting into the Professions workspace as an in-page tab.
 - Added recipe search to the general profession catalogue and equipment-slot filters to Enchanting.
-- Added the Mage Services book-and-stars icon to the in-game addon list and workspace header.
+- Added the ArcaneDesk book-and-stars icon to the in-game addon list and workspace header.
 
 
 ## 0.10.1-alpha
 - Added a diagnostic command to test addon-message communication through a shared temporary custom chat channel.
-- Added automatic ping replies from other Mage Services clients in the test channel.
+- Added automatic ping replies from other ArcaneDesk clients in the test channel.
 - Added clear reporting for unsupported channel APIs, join failures, send errors and unconfirmed delivery.
 - Kept custom-channel testing isolated from existing provider discovery, whisper communication and online orders.
 
@@ -161,7 +161,7 @@
 ## 0.8.3-alpha
 - Reset the window to screen center on upgrade from the previous off-screen position format.
 - Replaced header mouse-down/up handling with WoW's native drag-start/drag-stop lifecycle.
-- Kept the entire window clamped to the screen and added `/msvc reset` as a recovery command.
+- Kept the entire window clamped to the screen and added `/ad reset` as a recovery command.
 - Saved the updated normalized position under a new SavedVariables key.
 
 ## 0.8.2-alpha
@@ -253,7 +253,7 @@
 
 ## 0.6.3-alpha
 - Added real cross-player addon-message registration using the MAGESVC prefix.
-- Added a two-way WHISPER PING/PONG connectivity test via /msvc test CharacterName.
+- Added a two-way WHISPER PING/PONG connectivity test via /ad test CharacterName.
 - Added clear feedback for send errors, messaging lockdown and test timeouts.
 - Kept marketplace discovery and order messaging disabled until the transport is verified in game.
 
@@ -278,7 +278,7 @@
 ## 0.5.1-alpha
 - Fixed Open Enchanting to use the base profession ID returned by profession information.
 - Kept the Enchanting catalogue visible after the Blizzard profession window closes.
-- Saved the last successful Enchanting scan in MageServicesDB, scoped to the current character, so the catalogue survives /reload without leaking across characters.
+- Saved the last successful Enchanting scan in ArcaneDeskDB, scoped to the current character, so the catalogue survives /reload without leaking across characters.
 - Restored cached Known, Missing and All recipe lists while Enchanting is closed or the live recipe list is loading.
 
 ## 0.5.0-alpha
