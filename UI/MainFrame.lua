@@ -1452,7 +1452,9 @@ function ns:RefreshProfessionCatalogUI()
     local professions = {}
     for _, profession in ipairs((scan and scan.professions) or {}) do
         local name = string.lower(tostring(profession.name or ""))
-        if not name:find("enchant", 1, true) and tonumber(profession.professionID) ~= 333 then
+        if profession.isLearned == true
+            and not name:find("enchant", 1, true)
+            and tonumber(profession.professionID) ~= 333 then
             professions[#professions + 1] = profession
         end
     end
@@ -1810,9 +1812,12 @@ function ns:RefreshProfessionServicesUI()
     local professions = scan and scan.professions or {}
     local displayProfessions = {}
     for _, profession in ipairs(professions) do
+        -- Only professions confirmed by GetProfessions/GetProfessionInfo are services.
         -- Enchanting already has a dedicated recipe workspace and legacy service card.
         local name = string.lower(tostring(profession.name or ""))
-        if not name:find("enchant", 1, true) and tonumber(profession.professionID) ~= 333 then
+        if profession.isLearned == true
+            and not name:find("enchant", 1, true)
+            and tonumber(profession.professionID) ~= 333 then
             displayProfessions[#displayProfessions + 1] = profession
         end
     end
