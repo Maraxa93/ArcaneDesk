@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.12-alpha
+- Made profession slot filters wrap to additional rows when the catalogue becomes narrow.
+- Made rarity filters, including No output, wrap inside the available width in both Professions and Enchanting.
+- Recalculate filter positions after resizing the main window so no filter button remains outside its right edge.
+
+
 ## 0.10.11-alpha
 - Moved rarity labels beneath item details on the left side of recipe cards to prevent overlap with Save and offer controls.
 - Increased Enchanting recipe card height slightly to accommodate the rarity line cleanly.

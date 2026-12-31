@@ -1061,6 +1061,31 @@ local function SetRarityButtonColor(button, quality)
     if button and button.label then button.label:SetTextColor(r, g, b) end
 end
 
+local function LayoutFilterButtons(buttons, options, parent, buttonWidth, gap, topOffset, rowHeight, getKey)
+    local parentWidth = parent and parent:GetWidth() or 700
+    local rightEdge = math.max(16, parentWidth - 8)
+    local x = 8
+    local row = 0
+
+    for _, option in ipairs(options or {}) do
+        local key = getKey and getKey(option) or option.id
+        local button = buttons and buttons[key]
+        if button then
+            local width = button:GetWidth() or buttonWidth
+            if x + width > rightEdge and x > 8 then
+                row = row + 1
+                x = 8
+            end
+            button:ClearAllPoints()
+            button:SetPoint("TOPLEFT", parent, "TOPLEFT", x, topOffset - (row * rowHeight))
+            button:Show()
+            x = x + width + gap
+        end
+    end
+
+    return row + 1
+end
+
 function ns:CreateEnchantingPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
@@ -1137,12 +1162,11 @@ function ns:CreateEnchantingPage(parent)
         { id = "Relics", label = "Relics" },
         { id = "other", label = "Other" },
     }
+    self.enchantingSlotFilterOptions = slotFilters
 
-    for index, filter in ipairs(slotFilters) do
-        local rowIndex = math.floor((index - 1) / 8)
-        local column = (index - 1) % 8
+    for _, filter in ipairs(slotFilters) do
         local button = Button(page, filter.label, 80, 22)
-        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + (column * 86), -148 - (rowIndex * 28))
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -148)
         local filterID = filter.id
         button:SetScript("OnClick", function()
             self.currentEnchantSlotFilter = filterID
@@ -1152,14 +1176,14 @@ function ns:CreateEnchantingPage(parent)
         self.enchantingSlotFilters[filterID] = button
     end
 
-    Label(page, "FILTER BY RARITY · MULTI-SELECT", "GameFontNormalSmall",
+    self.enchantingRarityLabel = Label(page, "FILTER BY RARITY · MULTI-SELECT", "GameFontNormalSmall",
         "TOPLEFT", page, "TOPLEFT", 8, -208)
-        :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+    self.enchantingRarityLabel:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
     self.enchantingRarityButtons = {}
     self.currentEnchantRarityFilters = {}
-    for index, option in ipairs(RARITY_OPTIONS) do
+    for _, option in ipairs(RARITY_OPTIONS) do
         local button = Button(page, option.label, 88, 22)
-        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 94), -230)
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -230)
         if option.quality ~= nil then
             SetRarityButtonColor(button, option.quality)
         else
@@ -1214,13 +1238,32 @@ function ns:RefreshEnchantingUI()
     for filterID, button in pairs(self.enchantingFilters or {}) do
         button:SetActive(filterID == filter, true)
     end
-    for slotID, button in pairs(self.enchantingSlotFilters or {}) do
-        button:SetActive(slotID == (self.currentEnchantSlotFilter or "all"), true)
+    local enchantingPage = self.enchantingPage
+    local slotRows = LayoutFilterButtons(
+        self.enchantingSlotFilters, self.enchantingSlotFilterOptions, enchantingPage,
+        80, 6, -148, 28, function(option) return option.id end
+    )
+    local rarityHeaderY = -148 - (slotRows * 28) - 6
+    if self.enchantingRarityLabel then
+        self.enchantingRarityLabel:ClearAllPoints()
+        self.enchantingRarityLabel:SetPoint("TOPLEFT", enchantingPage, "TOPLEFT", 8, rarityHeaderY)
     end
+    local rarityRows = LayoutFilterButtons(
+        self.enchantingRarityButtons, RARITY_OPTIONS, enchantingPage,
+        88, 6, rarityHeaderY - 20, 28, GetRarityFilterKey
+    )
+
     local rarityFilters = self.currentEnchantRarityFilters or {}
     local rarityFilterActive = next(rarityFilters) ~= nil
     for quality, button in pairs(self.enchantingRarityButtons or {}) do
         button:SetActive(rarityFilters[quality] == true, true)
+    end
+
+    local scrollTop = rarityHeaderY - 52 - ((rarityRows - 1) * 28)
+    if self.enchantingScroll then
+        self.enchantingScroll:ClearAllPoints()
+        self.enchantingScroll:SetPoint("TOPLEFT", enchantingPage, "TOPLEFT", 8, scrollTop)
+        self.enchantingScroll:SetPoint("BOTTOMRIGHT", enchantingPage, "BOTTOMRIGHT", -28, 8)
     end
 
     local sourceRecipes
@@ -2286,8 +2329,7 @@ function ns:RefreshProfessionCatalogUI()
         end
     end
 
-    local slotRows = math.max(1, math.ceil(#slotOptions / 8))
-    for index, option in ipairs(slotOptions) do
+    for _, option in ipairs(slotOptions) do
         local button = self.professionCatalogSlotButtons[option.id]
         if not button then
             button = Button(self.professionCatalogPage, option.label, 78, 22)
@@ -2299,11 +2341,6 @@ function ns:RefreshProfessionCatalogUI()
             end)
             self.professionCatalogSlotButtons[option.id] = button
         end
-        local column = (index - 1) % 8
-        local rowIndex = math.floor((index - 1) / 8)
-        button:ClearAllPoints()
-        button:SetPoint("TOPLEFT", self.professionCatalogPage, "TOPLEFT",
-            8 + (column * 84), -82 - (rowIndex * 27))
         button:SetText(option.label)
         button:Show()
     end
@@ -2312,6 +2349,10 @@ function ns:RefreshProfessionCatalogUI()
     for key, button in pairs(self.professionCatalogSlotButtons) do
         if not visibleSlotButtons[key] then button:Hide() end
     end
+    local slotRows = LayoutFilterButtons(
+        self.professionCatalogSlotButtons, slotOptions, self.professionCatalogPage,
+        78, 6, -82, 27, function(option) return option.id end
+    )
 
     local slotFilter = self.currentProfessionSlotFilter or "all"
     if slotFilter ~= "all" and not availableSlots[slotFilter] then
@@ -2327,18 +2368,17 @@ function ns:RefreshProfessionCatalogUI()
     self.professionCatalogRarityLabel:SetPoint("TOPLEFT", self.professionCatalogPage,
         "TOPLEFT", 8, rarityHeaderY)
     local rarityFilters = self.currentProfessionRarityFilters or {}
-    for index, option in ipairs(RARITY_OPTIONS) do
+    local rarityRows = LayoutFilterButtons(
+        self.professionCatalogRarityButtons, RARITY_OPTIONS, self.professionCatalogPage,
+        88, 6, rarityHeaderY - 20, 28, GetRarityFilterKey
+    )
+    for _, option in ipairs(RARITY_OPTIONS) do
         local filterKey = GetRarityFilterKey(option)
         local button = self.professionCatalogRarityButtons[filterKey]
-        if button then
-            button:ClearAllPoints()
-            button:SetPoint("TOPLEFT", self.professionCatalogPage, "TOPLEFT",
-                8 + ((index - 1) * 94), rarityHeaderY - 20)
-            button:SetActive(rarityFilters[filterKey] == true, true)
-        end
+        if button then button:SetActive(rarityFilters[filterKey] == true, true) end
     end
 
-    local filterY = rarityHeaderY - 50
+    local filterY = rarityHeaderY - 50 - ((rarityRows - 1) * 28)
     for index, filterID in ipairs({ "known", "missing", "all" }) do
         local button = self.professionCatalogFilters[filterID]
         if button then
@@ -3271,8 +3311,26 @@ function ns:CreateMainFrame()
         UpdateRows(ns.enchantingChild, ns.enchantingRows, true)
     end
 
+    local filterLayoutRefreshPending = false
+    local function QueueFilterLayoutRefresh()
+        if filterLayoutRefreshPending then return end
+        filterLayoutRefreshPending = true
+        local function RefreshFilterLayouts()
+            filterLayoutRefreshPending = false
+            if self.professionCatalogChild and self.RefreshProfessionCatalogUI then
+                self:RefreshProfessionCatalogUI()
+            end
+        end
+        if C_Timer and type(C_Timer.After) == "function" then
+            C_Timer.After(0.12, RefreshFilterLayouts)
+        else
+            RefreshFilterLayouts()
+        end
+    end
+
     frame:SetScript("OnSizeChanged", function()
         UpdateProfessionRowWidths()
+        QueueFilterLayoutRefresh()
     end)
 
     local sidebar = CreateFrame("Frame", nil, frame)
