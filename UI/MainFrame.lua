@@ -374,10 +374,24 @@ function ns:RefreshOverviewUI()
 
     local profile = self:GetProfile()
     local provider = profile.provider or {}
+    local hasEnchantingProfession = false
+    for _, profession in ipairs((self.ProfessionScan and self.ProfessionScan.professions) or {}) do
+        if string.lower(tostring(profession.name or "")):find("enchant", 1, true)
+            or tonumber(profession.professionID) == 333 then
+            hasEnchantingProfession = true
+            break
+        end
+    end
+
     local enabledServices = 0
     for _, serviceID in ipairs(self.ServiceOrder or {}) do
         local setting = profile.services and profile.services[serviceID]
-        if setting and setting.enabled then enabledServices = enabledServices + 1 end
+        local professionAvailable = serviceID ~= "enchanting"
+            or not (self.ProfessionScan and self.ProfessionScan.available)
+            or hasEnchantingProfession
+        if setting and setting.enabled and professionAvailable then
+            enabledServices = enabledServices + 1
+        end
     end
 
     for _, setting in pairs(profile.professionServices or {}) do
@@ -1998,7 +2012,10 @@ function ns:RefreshUI()
 
         for serviceID, row in pairs(widgets.previewRows or {}) do
             local setting = profile.services and profile.services[serviceID]
-            if setting and setting.enabled then
+            local professionAvailable = serviceID ~= "enchanting"
+                or not (self.ProfessionScan and self.ProfessionScan.available)
+                or enchantingProfession ~= nil
+            if setting and setting.enabled and professionAvailable then
                 row.frame:Show()
                 row.name:SetText(self.Services[serviceID].name)
                 local price = tostring(setting.price or "")
