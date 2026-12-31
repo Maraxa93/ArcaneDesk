@@ -1,12 +1,12 @@
--- Mage Services: local WoW Forever Enchanting recipe catalogue.
+-- ArcaneDesk: local WoW Forever Enchanting recipe catalogue.
 -- 226 recipes capped at the current Enchanting skill level (300).
 -- Recipe IDs, names and learn-skill values are catalogue data; live effect
 -- text is requested from C_Spell.GetSpellDescription at runtime.
 -- Reference: https://wowforevertalents.com/professions/enchanting/
 -- Recipe ID cross-reference: GYPM4H/CraftPath Data_Enchanting.lua (Wowhead Forever data).
 local addonName, ns = ...
-ns = ns or _G.MageServices or {}
-_G.MageServices = ns
+ns = ns or _G.ArcaneDesk or {}
+_G.ArcaneDesk = ns
 
 ns.EnchantDatabase = {
     build = "1.60.1.71619",
