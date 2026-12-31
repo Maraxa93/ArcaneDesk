@@ -66,6 +66,7 @@ function ns:CreateServicesPage(parent)
             Label(row, "General advertised price", "GameFontNormalSmall", "BOTTOMLEFT", row, "BOTTOMLEFT", 8, 12)
 
             local price = EditBox(row, 165, 48)
+            price:SetJustifyH("CENTER")
             price:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 155, 7)
 
             local save = Button(row, "Save price", 92, 22)
@@ -131,6 +132,7 @@ function ns:CreateCatalogPage(parent)
             offer:SetPoint("TOPLEFT", row, "TOPLEFT", 225, -8)
 
             local price = EditBox(row, 125, 48)
+            price:SetJustifyH("CENTER")
             price:SetPoint("TOPLEFT", row, "TOPLEFT", 315, -7)
 
             local save = Button(row, "Save", 62, 22)
