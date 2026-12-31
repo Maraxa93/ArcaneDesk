@@ -87,17 +87,32 @@ function ns:OpenEnchantingProfession()
     self.EnchantingSkillLineID = skillLineID
     self.EnchantingProfessionID = professionID
 
-    -- OpenTradeSkill is restricted and requires a hardware event. This function
-    -- is called directly from the addon's Open Enchanting button OnClick handler.
-    -- Do not wrap it in pcall: that breaks the hardware-event execution path.
-    local opened = api.OpenTradeSkill(skillLineID)
+    -- Forever's OpenTradeSkill expects the base profession ID from ProfessionInfo.
+    -- GetAllProfessionTradeSkillLines can enumerate a different line (for example,
+    -- a child line), so do not pass that enumerated ID when a base ID is available.
+    local openProfessionID = tonumber(professionID) or tonumber(skillLineID)
+    if not openProfessionID then
+        self.EnchantingScan = {
+            available = true,
+            professionFound = true,
+            recipes = {},
+            message = "Enchanting was found, but its base profession ID could not be determined.",
+        }
+        if self.RefreshUI then self:RefreshUI() end
+        return false
+    end
+
+    -- OpenTradeSkill requires a hardware event. This function is called directly
+    -- from the Open Enchanting button's OnClick handler; keep this call synchronous.
+    local opened = api.OpenTradeSkill(openProfessionID)
 
     if not opened then
         self.EnchantingScan = {
             available = true,
             professionFound = true,
             recipes = {},
-            message = "Forever rejected OpenTradeSkill for skill line " .. tostring(skillLineID) .. ". Open Enchanting manually from your profession list, then press Rescan.",
+            message = "Forever rejected OpenTradeSkill for base profession ID " .. tostring(openProfessionID)
+                .. " (discovered line " .. tostring(skillLineID) .. "). Open Enchanting manually, then press Rescan.",
         }
         if self.RefreshUI then self:RefreshUI() end
         return false
@@ -226,6 +241,122 @@ local function GetLiveRecipeDescription(recipeID, name, kind)
     return "Permanently enhances the equipped item."
 end
 
+-- The profession window is only the live data source. Keep the last successful comparison in
+-- SavedVariables so closing that window (or reloading the UI) does not empty Mage Services.
+local function GetEnchantingCache(self)
+    if type(self.GetProfile) ~= "function" then return nil end
+    local ok, profile = pcall(self.GetProfile, self)
+    if not ok or type(profile) ~= "table" then return nil end
+    if type(profile.enchantingCache) ~= "table" then
+        profile.enchantingCache = {}
+    end
+    return profile.enchantingCache
+end
+
+local function SaveEnchantingCache(self, result)
+    if type(result) ~= "table" or type(result.recipes) ~= "table" or #result.recipes == 0 then
+        return
+    end
+
+    local cache = GetEnchantingCache(self)
+    if not cache then return end
+
+    local recipes = {}
+    for _, recipe in ipairs(result.recipes) do
+        recipes[#recipes + 1] = {
+            key = tostring(recipe.key or recipe.recipeID or recipe.spellID or ""),
+            recipeID = tonumber(recipe.recipeID),
+            spellID = tonumber(recipe.spellID),
+            name = tostring(recipe.name or ""),
+            englishName = tostring(recipe.englishName or ""),
+            description = tostring(recipe.description or ""),
+            skill = tonumber(recipe.skill) or 0,
+            category = tostring(recipe.category or ""),
+            kind = tostring(recipe.kind or ""),
+            learned = recipe.learned,
+        }
+    end
+
+    cache.version = 1
+    cache.catalogSize = #(self.EnchantDatabase and self.EnchantDatabase.recipes or {})
+    cache.complete = result.complete == true
+    cache.professionFound = result.professionFound == true
+    cache.source = result.source
+    cache.savedAt = type(time) == "function" and time() or 0
+    cache.recipes = recipes
+end
+
+local function RestoreEnchantingCache(self, result)
+    local cache = GetEnchantingCache(self)
+    if not cache or type(cache.recipes) ~= "table" or #cache.recipes == 0 then
+        return nil
+    end
+
+    local currentCatalogSize = #(self.EnchantDatabase and self.EnchantDatabase.recipes or {})
+    if cache.catalogSize and currentCatalogSize > 0 and cache.catalogSize ~= currentCatalogSize then
+        return nil
+    end
+
+    local restored = {
+        available = true,
+        professionFound = result.professionFound or cache.professionFound == true,
+        professionOpen = false,
+        complete = cache.complete == true,
+        recipes = cache.recipes,
+        knownRecipes = {},
+        missingRecipes = {},
+        unknownRecipes = {},
+        source = cache.source and (tostring(cache.source) .. " (saved)") or "Saved Enchanting catalogue",
+    }
+
+    local knownCount, missingCount = 0, 0
+    for _, recipe in ipairs(restored.recipes) do
+        if recipe.learned == true then
+            knownCount = knownCount + 1
+            restored.knownRecipes[#restored.knownRecipes + 1] = recipe
+        elseif recipe.learned == false then
+            missingCount = missingCount + 1
+            restored.missingRecipes[#restored.missingRecipes + 1] = recipe
+        else
+            restored.unknownRecipes[#restored.unknownRecipes + 1] = recipe
+        end
+    end
+
+    restored.message = string.format(
+        "Cached catalogue · %d / %d known · %d missing. Open Enchanting to refresh.",
+        knownCount,
+        #restored.recipes,
+        missingCount
+    )
+
+    self.EnchantingScan = restored
+    self.EnchantingRecipes = restored.recipes
+    self.KnownEnchantingRecipes = restored.knownRecipes
+    self.MissingEnchantingRecipes = restored.missingRecipes
+    return restored
+end
+
+local function PreserveEnchantingResults(self, result)
+    local restored = RestoreEnchantingCache(self, result)
+    if restored then return restored end
+
+    local previous = self.EnchantingScan
+    if type(previous) == "table" and type(previous.recipes) == "table" and #previous.recipes > 0 then
+        previous.professionFound = result.professionFound or previous.professionFound
+        previous.professionOpen = false
+        self.EnchantingRecipes = previous.recipes
+        self.KnownEnchantingRecipes = previous.knownRecipes or {}
+        self.MissingEnchantingRecipes = previous.missingRecipes or {}
+        return previous
+    end
+
+    self.EnchantingScan = result
+    self.EnchantingRecipes = result.recipes
+    self.KnownEnchantingRecipes = result.knownRecipes
+    self.MissingEnchantingRecipes = result.missingRecipes
+    return result
+end
+
 function ns:ScanEnchantingRecipes()
     local result = {
         available = false,
@@ -251,11 +382,7 @@ function ns:ScanEnchantingRecipes()
 
     if not api then
         result.message = "C_TradeSkillUI is unavailable in this client."
-        self.EnchantingScan = result
-        self.EnchantingRecipes = {}
-        self.KnownEnchantingRecipes = {}
-        self.MissingEnchantingRecipes = {}
-        return result
+        return PreserveEnchantingResults(self, result)
     end
 
     local skillLineID, professionID = self:FindEnchantingSkillLine()
@@ -277,11 +404,7 @@ function ns:ScanEnchantingRecipes()
         result.message = result.professionFound
             and "Enchanting is learned. Open your Enchanting profession, then press Rescan."
             or "Enchanting was not found among this character's learned professions."
-        self.EnchantingScan = result
-        self.EnchantingRecipes = {}
-        self.KnownEnchantingRecipes = {}
-        self.MissingEnchantingRecipes = {}
-        return result
+        return PreserveEnchantingResults(self, result)
     end
 
     result.professionOpen = true
@@ -331,12 +454,8 @@ function ns:ScanEnchantingRecipes()
     end
 
     if type(recipeIDs) ~= "table" or #recipeIDs == 0 then
-        result.message = "Enchanting is open, but the client returned no recipe list. Wait for the recipe list to load, then press Rescan."
-        self.EnchantingScan = result
-        self.EnchantingRecipes = {}
-        self.KnownEnchantingRecipes = {}
-        self.MissingEnchantingRecipes = {}
-        return result
+        result.message = "Enchanting is open, but the client returned no recipe list. Showing the last saved scan if available."
+        return PreserveEnchantingResults(self, result)
     end
 
     result.source = "Local Forever database + " .. tostring(recipeSource)
@@ -463,6 +582,7 @@ function ns:ScanEnchantingRecipes()
     self.EnchantingRecipes = result.recipes
     self.KnownEnchantingRecipes = result.knownRecipes
     self.MissingEnchantingRecipes = result.missingRecipes
+    SaveEnchantingCache(self, result)
     return result
 end
 
@@ -594,6 +714,7 @@ local registeredEvents = {
     "LEARNED_SPELL_IN_SKILL_LINE",
     "NEW_RECIPE_LEARNED",
     "TRADE_SKILL_SHOW",
+    "TRADE_SKILL_CLOSE",
     "TRADE_SKILL_LIST_UPDATE",
     "TRADE_SKILL_DATA_SOURCE_CHANGED",
 }
@@ -623,7 +744,8 @@ scannerEvents:SetScript("OnEvent", function(self, event)
         return
     end
 
-    if event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE"
+    if event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_CLOSE"
+        or event == "TRADE_SKILL_LIST_UPDATE"
         or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" or event == "NEW_RECIPE_LEARNED" then
         RefreshEnchantingAfterProfessionUpdate()
     end
