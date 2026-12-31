@@ -4,7 +4,7 @@
 
 A modular, community-driven service marketplace addon for **World of Warcraft: Forever**. ArcaneDesk lets players publish profession and crafting offers, discover other providers, and manage service requests without leaving the game.
 
-<sub>Current development version: **0.10.22-alpha** · WoW Forever interface **16001** · Lua **5.1**</sub>
+<sub>Current development version: **0.10.24-alpha** · WoW Forever interface **16001** · Lua **5.1**</sub>
 
 ## Features
 
