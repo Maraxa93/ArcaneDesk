@@ -284,6 +284,7 @@ function ns:RefreshSpellbookUI()
         local rankText = spell.subName ~= "" and (" (" .. spell.subName .. ")") or ""
         row.name:SetText(spell.name .. rankText)
         row.category:SetText(string.upper(spell.category))
+        row:ClearAllPoints()
         row:SetPoint("TOPLEFT", self.spellbookChild, "TOPLEFT", 4, -((index - 1) * 29) - 4)
         row:Show()
     end
@@ -369,6 +370,7 @@ function ns:RefreshEnchantingUI()
         if not row.price:HasFocus() then
             row.price:SetText(config.price or "")
         end
+        row:ClearAllPoints()
         row:SetPoint("TOPLEFT", self.enchantingChild, "TOPLEFT", 4, -((index - 1) * 38) - 4)
         row:Show()
     end
