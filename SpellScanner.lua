@@ -186,6 +186,47 @@ local function GetLiveRecipeName(recipeID, fallback)
     return fallback
 end
 
+local function GetRecipeTooltipData(api, recipeSpellID, recipeInfo)
+    if type(api) ~= "table" then return nil, nil, nil end
+
+    local itemLink
+    local recipeLink
+    if type(recipeInfo) == "table" and type(recipeInfo.hyperlink) == "string"
+        and recipeInfo.hyperlink ~= "" then
+        recipeLink = recipeInfo.hyperlink
+    end
+
+    local recipeIDs = {}
+    local spellID = tonumber(recipeSpellID)
+    local internalRecipeID = type(recipeInfo) == "table" and tonumber(recipeInfo.recipeID) or nil
+    if spellID then recipeIDs[#recipeIDs + 1] = spellID end
+    if internalRecipeID and internalRecipeID ~= spellID then
+        recipeIDs[#recipeIDs + 1] = internalRecipeID
+    end
+
+    for _, id in ipairs(recipeIDs) do
+        if not itemLink and type(api.GetRecipeItemLink) == "function" then
+            local ok, value = pcall(api.GetRecipeItemLink, id)
+            if ok and type(value) == "string" and value ~= "" then
+                itemLink = value
+            end
+        end
+        if not recipeLink and type(api.GetRecipeLink) == "function" then
+            local ok, value = pcall(api.GetRecipeLink, id)
+            if ok and type(value) == "string" and value ~= "" then
+                recipeLink = value
+            end
+        end
+        if itemLink and recipeLink then break end
+    end
+
+    local itemID
+    if type(itemLink) == "string" then
+        itemID = tonumber(itemLink:match("|Hitem:(%d+)") or itemLink:match("^item:(%d+)"))
+    end
+    return itemID, itemLink, recipeLink
+end
+
 local function GetLiveRecipeDescription(recipeID, name, kind)
     if C_Spell and type(C_Spell.GetSpellDescription) == "function" then
         local ok, description = pcall(C_Spell.GetSpellDescription, recipeID)
@@ -307,6 +348,9 @@ local function SaveEnchantingCache(self, result)
             name = tostring(recipe.name or ""),
             englishName = tostring(recipe.englishName or ""),
             description = tostring(recipe.description or ""),
+            itemID = tonumber(recipe.itemID),
+            itemLink = recipe.itemLink,
+            recipeLink = recipe.recipeLink,
             skill = tonumber(recipe.skill) or 0,
             category = tostring(recipe.category or ""),
             kind = tostring(recipe.kind or ""),
@@ -575,10 +619,18 @@ function ns:ScanEnchantingRecipes()
 
         local localizedName = GetLiveRecipeName(recipeID, dbRecipe.name)
         local description = GetLiveRecipeDescription(recipeID, localizedName, dbRecipe.kind)
+        if not liveInfo and canInspectRecipeInfo then
+            local infoOK, info = pcall(api.GetRecipeInfo, recipeID)
+            if infoOK and type(info) == "table" then liveInfo = info end
+        end
+        local itemID, itemLink, recipeLink = GetRecipeTooltipData(api, recipeID, liveInfo)
         local recipe = {
             key = tostring(recipeID),
             recipeID = recipeID,
             spellID = recipeID,
+            itemID = itemID,
+            itemLink = itemLink,
+            recipeLink = recipeLink,
             name = localizedName,
             englishName = dbRecipe.name,
             description = description,
@@ -945,9 +997,13 @@ function ns:ScanOpenProfessionRecipes(professionKey)
         local recipeOK, recipeInfo = pcall(api.GetRecipeInfo, recipeSpellID)
         if recipeOK and type(recipeInfo) == "table" then
             local recipeID = tonumber(recipeInfo.recipeID) or tonumber(recipeSpellID)
+            local itemID, itemLink, recipeLink = GetRecipeTooltipData(api, recipeSpellID, recipeInfo)
             recipes[#recipes + 1] = {
                 id = recipeID,
                 spellID = tonumber(recipeSpellID),
+                itemID = itemID,
+                itemLink = itemLink,
+                recipeLink = recipeLink,
                 name = tostring(recipeInfo.name or "Unknown recipe"),
                 icon = tonumber(recipeInfo.icon),
                 learned = recipeInfo.learned,
