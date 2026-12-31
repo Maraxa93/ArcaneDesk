@@ -1,6 +1,6 @@
 local addonName, ns = ...
-ns = ns or _G.MageServices or {}
-_G.MageServices = ns
+ns = ns or _G.ArcaneDesk or {}
+_G.ArcaneDesk = ns
 
 local function EnsureTable(parent, key)
     if type(parent[key]) ~= "table" then
@@ -35,8 +35,8 @@ local function ParseGoldReceived(value)
 end
 
 function ns:InitializeDatabase()
-    MageServicesDB = type(MageServicesDB) == "table" and MageServicesDB or {}
-    local profile = EnsureTable(MageServicesDB, "profile")
+    ArcaneDeskDB = type(ArcaneDeskDB) == "table" and ArcaneDeskDB or {}
+    local profile = EnsureTable(ArcaneDeskDB, "profile")
     local oldProviderEnabled = profile.enabled == true
 
     local provider = EnsureTable(profile, "provider")
@@ -297,7 +297,7 @@ function ns:SetOrderStatus(orderID, status)
                 local sent, reason = self:SendOrderStatus(order.peerTarget or order.peer, order.remoteID, status)
                 if not sent then
                     if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
-                        DEFAULT_CHAT_FRAME:AddMessage("|cffff5555Mage Services:|r Could not sync order status: " .. tostring(reason))
+                        DEFAULT_CHAT_FRAME:AddMessage("|cffff5555ArcaneDesk:|r Could not sync order status: " .. tostring(reason))
                     end
                     return false
                 end
@@ -467,10 +467,10 @@ function ns:SetProfessionRecipeOfferPrice(professionKey, recipeKey, price)
 end
 
 function ns:GetProfile()
-    if type(MageServicesDB) ~= "table" or type(MageServicesDB.profile) ~= "table" then
+    if type(ArcaneDeskDB) ~= "table" or type(ArcaneDeskDB.profile) ~= "table" then
         self:InitializeDatabase()
     end
-    return MageServicesDB.profile
+    return ArcaneDeskDB.profile
 end
 
 function ns:SetProviderStatus(status)
