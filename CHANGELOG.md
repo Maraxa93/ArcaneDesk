@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.3-alpha
+- Moved Enchanting into the Primary Professions selector alongside learned primary professions.
+- Grouped Primary and Secondary professions on one screen, removing the separate top-level Enchanting tab.
+- Added per-profession search-by-equipment-slot filtering using crafted item equipment locations.
+
+
 ## 0.10.2-alpha
 - Moved Enchanting into the Professions workspace as an in-page tab.
 - Added recipe search to the general profession catalogue and equipment-slot filters to Enchanting.

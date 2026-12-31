@@ -186,6 +186,67 @@ local function GetLiveRecipeName(recipeID, fallback)
     return fallback
 end
 
+local EQUIPMENT_SLOT_NAMES = {
+    INVTYPE_HEAD = "Head",
+    INVTYPE_NECK = "Neck",
+    INVTYPE_SHOULDER = "Shoulder",
+    INVTYPE_CLOAK = "Cloak",
+    INVTYPE_CHEST = "Chest",
+    INVTYPE_ROBE = "Chest",
+    INVTYPE_BODY = "Shirt",
+    INVTYPE_TABARD = "Tabard",
+    INVTYPE_WRIST = "Bracers",
+    INVTYPE_HAND = "Gloves",
+    INVTYPE_WAIST = "Belt",
+    INVTYPE_LEGS = "Legs",
+    INVTYPE_FEET = "Boots",
+    INVTYPE_FINGER = "Ring",
+    INVTYPE_TRINKET = "Trinket",
+    INVTYPE_WEAPON = "Weapon",
+    INVTYPE_2HWEAPON = "Two-Handed Weapon",
+    INVTYPE_WEAPONMAINHAND = "Weapon",
+    INVTYPE_WEAPONOFFHAND = "Off-Hand",
+    INVTYPE_SHIELD = "Shield",
+    INVTYPE_HOLDABLE = "Off-Hand",
+    INVTYPE_RANGED = "Ranged",
+    INVTYPE_RANGEDRIGHT = "Ranged",
+    INVTYPE_THROWN = "Ranged",
+    INVTYPE_RELIC = "Relic",
+}
+
+local function GetItemEquipmentSlot(itemID, itemLink)
+    itemID = tonumber(itemID)
+    if not itemID and type(itemLink) == "string" then
+        itemID = tonumber(itemLink:match("|Hitem:(%d+)") or itemLink:match("^item:(%d+)"))
+    end
+    if not itemID then return "Other" end
+
+    local equipLoc
+    local instantInfo = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+    if type(instantInfo) == "function" then
+        local ok, _, _, _, value = pcall(instantInfo, itemID)
+        if ok and type(value) == "string" and value ~= "" then
+            equipLoc = value
+        end
+    end
+
+    if not equipLoc then
+        local getInfo = GetItemInfo or (C_Item and C_Item.GetItemInfo)
+        if type(getInfo) == "function" then
+            local ok, _, _, _, _, _, _, _, _, value = pcall(getInfo, itemLink or itemID)
+            if ok and type(value) == "string" and value ~= "" then
+                equipLoc = value
+            end
+        end
+    end
+
+    return EQUIPMENT_SLOT_NAMES[equipLoc or ""] or "Other"
+end
+
+function ns:GetItemEquipmentSlot(itemID, itemLink)
+    return GetItemEquipmentSlot(itemID, itemLink)
+end
+
 local function GetRecipeTooltipData(api, recipeSpellID, recipeInfo)
     if type(api) ~= "table" then return nil, nil, nil end
 
@@ -220,8 +281,9 @@ local function GetRecipeTooltipData(api, recipeSpellID, recipeInfo)
         if itemLink and recipeLink then break end
     end
 
-    local itemID
-    if type(itemLink) == "string" then
+    local itemID = type(recipeInfo) == "table"
+        and (tonumber(recipeInfo.itemID) or tonumber(recipeInfo.outputItemID)) or nil
+    if not itemID and type(itemLink) == "string" then
         itemID = tonumber(itemLink:match("|Hitem:(%d+)") or itemLink:match("^item:(%d+)"))
     end
     return itemID, itemLink, recipeLink
@@ -1004,6 +1066,7 @@ function ns:ScanOpenProfessionRecipes(professionKey)
                 itemID = itemID,
                 itemLink = itemLink,
                 recipeLink = recipeLink,
+                slot = GetItemEquipmentSlot(itemID, itemLink),
                 name = tostring(recipeInfo.name or "Unknown recipe"),
                 icon = tonumber(recipeInfo.icon),
                 learned = recipeInfo.learned,
