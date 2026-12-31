@@ -146,5 +146,6 @@ end
 
 function ns:Initialize()
     self:InitializeDatabase()
+    if self.InitializeCommunication then self:InitializeCommunication() end
     if self.CreateMainFrame then self:CreateMainFrame() end
 end
