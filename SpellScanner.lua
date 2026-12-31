@@ -132,6 +132,100 @@ function ns:OpenEnchantingProfession()
     return true
 end
 
+local function RecipeNameKey(value)
+    return Lower(value):gsub("[^%w]", "")
+end
+
+local function GetLiveRecipeName(recipeID, fallback)
+    if C_Spell and type(C_Spell.GetSpellName) == "function" then
+        local ok, name = pcall(C_Spell.GetSpellName, recipeID)
+        if ok and type(name) == "string" and name ~= "" then
+            return name
+        end
+    end
+    return fallback
+end
+
+local function GetLiveRecipeDescription(recipeID, name, kind)
+    if C_Spell and type(C_Spell.GetSpellDescription) == "function" then
+        local ok, description = pcall(C_Spell.GetSpellDescription, recipeID)
+        if ok and type(description) == "string" and description ~= "" then
+            return description
+        end
+    end
+
+    if kind == "craft" then
+        return "Creates " .. tostring(name) .. "."
+    end
+
+    local lower = Lower(name)
+    local stat = lower:match("%- ([%a ]+)$")
+    if stat and lower:find("stats", 1, true) then
+        return "Increases the wearer's primary stats."
+    elseif stat and lower:find("stamina", 1, true) then
+        return "Increases Stamina on the equipped item."
+    elseif stat and lower:find("intellect", 1, true) then
+        return "Increases Intellect on the equipped item."
+    elseif stat and lower:find("spirit", 1, true) then
+        return "Increases Spirit on the equipped item."
+    elseif stat and lower:find("agility", 1, true) then
+        return "Increases Agility on the equipped item."
+    elseif stat and lower:find("strength", 1, true) then
+        return "Increases Strength on the equipped item."
+    elseif lower:find("healing power", 1, true) then
+        return "Increases healing done by spells and effects."
+    elseif lower:find("spell power", 1, true) or lower:find("fire power", 1, true)
+        or lower:find("frost power", 1, true) or lower:find("arcane power", 1, true)
+        or lower:find("holy power", 1, true) or lower:find("shadow power", 1, true)
+        or lower:find("natural power", 1, true) then
+        return "Increases spell damage and/or healing."
+    elseif lower:find("crusader", 1, true) then
+        return "Chance to heal the wielder and increase Strength."
+    elseif lower:find("lifestealing", 1, true) then
+        return "Steals life from the target on weapon hits."
+    elseif lower:find("fiery weapon", 1, true) then
+        return "Adds a chance to deal fire damage on hit."
+    elseif lower:find("icy chill", 1, true) then
+        return "Chance to slow the target with frost."
+    elseif lower:find("striking", 1, true) or lower:find("impact", 1, true) then
+        return "Increases the weapon's damage."
+    elseif lower:find("beastslayer", 1, true) then
+        return "Deals additional damage to Beasts."
+    elseif lower:find("elemental slayer", 1, true) then
+        return "Deals additional damage to Elementals."
+    elseif lower:find("demonslaying", 1, true) then
+        return "Grants a special effect against Demons."
+    elseif lower:find("absorption", 1, true) then
+        return "Chance to absorb some incoming damage."
+    elseif lower:find("resistance", 1, true) then
+        return "Increases resistance to magic damage."
+    elseif lower:find("deflection", 1, true) or lower:find("deflect", 1, true) then
+        return "Improves defensive capability."
+    elseif lower:find("mana regeneration", 1, true) then
+        return "Increases mana regeneration."
+    elseif lower:find("speed", 1, true) then
+        return "Increases movement speed."
+    elseif lower:find("stealth", 1, true) then
+        return "Improves stealth."
+    elseif lower:find("subtlety", 1, true) then
+        return "Reduces threat generated."
+    elseif lower:find("threat", 1, true) then
+        return "Increases threat generated."
+    elseif lower:find("fishing", 1, true) then
+        return "Increases Fishing skill."
+    elseif lower:find("herbalism", 1, true) then
+        return "Increases Herbalism skill."
+    elseif lower:find("mining", 1, true) then
+        return "Increases Mining skill."
+    elseif lower:find("skinning", 1, true) then
+        return "Increases Skinning skill."
+    elseif lower:find("riding skill", 1, true) then
+        return "Increases mount speed."
+    end
+
+    return "Permanently enhances the equipped item."
+end
+
 function ns:ScanEnchantingRecipes()
     local result = {
         available = false,
@@ -147,6 +241,14 @@ function ns:ScanEnchantingRecipes()
     }
 
     local api = C_TradeSkillUI
+    local database = self.EnchantDatabase
+    if type(database) ~= "table" or type(database.recipes) ~= "table"
+        or #database.recipes == 0 then
+        result.message = "The local Forever Enchanting database is missing."
+        self.EnchantingScan = result
+        return result
+    end
+
     if not api then
         result.message = "C_TradeSkillUI is unavailable in this client."
         self.EnchantingScan = result
@@ -173,7 +275,7 @@ function ns:ScanEnchantingRecipes()
 
     if not openProfession then
         result.message = result.professionFound
-            and "Enchanting is learned. Click Open Enchanting, wait for its recipe list to load, then click Rescan."
+            and "Enchanting is learned. Open your Enchanting profession, then press Rescan."
             or "Enchanting was not found among this character's learned professions."
         self.EnchantingScan = result
         self.EnchantingRecipes = {}
@@ -185,19 +287,12 @@ function ns:ScanEnchantingRecipes()
     result.professionOpen = true
     result.available = true
 
-    -- Forever hides unlearned recipes from the profession list by default.
-    -- Enable both visibility flags before reading its filtered recipe list.
-    local showUnlearnedEnabled = false
     if type(api.SetShowLearned) == "function" then
         pcall(api.SetShowLearned, true)
     end
     if type(api.SetShowUnlearned) == "function" then
-        local setOK = pcall(api.SetShowUnlearned, true)
-        showUnlearnedEnabled = setOK
+        pcall(api.SetShowUnlearned, true)
     end
-
-    -- Clear optional list filters if this build exposes them. These are guarded
-    -- because the functions are not documented in every Forever API snapshot.
     if type(api.ClearRecipeCategoryFilter) == "function" then
         pcall(api.ClearRecipeCategoryFilter)
     end
@@ -210,45 +305,33 @@ function ns:ScanEnchantingRecipes()
 
     local recipeIDs
     local recipeSource
-
-    -- GetFilteredRecipeIDs is what the Forever profession UI uses. With
-    -- SetShowUnlearned(true), it can return both learned and missing recipes.
     if type(api.GetFilteredRecipeIDs) == "function" then
-        local listOK, ids = pcall(api.GetFilteredRecipeIDs)
-        if listOK and type(ids) == "table" then
+        local ok, ids = pcall(api.GetFilteredRecipeIDs)
+        if ok and type(ids) == "table" and #ids > 0 then
             recipeIDs = ids
             recipeSource = "GetFilteredRecipeIDs"
-            result.complete = showUnlearnedEnabled
         end
     end
-
-    -- Some client builds expose GetAllRecipeIDs instead. This can be a complete
-    -- list as well; we still verify each recipe's learned flag individually.
     if (type(recipeIDs) ~= "table" or #recipeIDs == 0)
         and type(api.GetAllRecipeIDs) == "function" then
-        local listOK, ids = pcall(api.GetAllRecipeIDs)
-        if listOK and type(ids) == "table" then
+        local ok, ids = pcall(api.GetAllRecipeIDs)
+        if ok and type(ids) == "table" and #ids > 0 then
             recipeIDs = ids
             recipeSource = "GetAllRecipeIDs"
-            result.complete = true
         end
     end
-
-    -- Last-resort fallback: profession spells are known spells only. Never
-    -- label absent recipes as missing if the API gave us only this known list.
     if (type(recipeIDs) ~= "table" or #recipeIDs == 0)
         and type(api.GetProfessionSpells) == "function" then
         local currentProfessionID = tonumber(openProfession.professionID) or professionID or 333
-        local listOK, ids = pcall(api.GetProfessionSpells, currentProfessionID, skillLineID)
-        if listOK and type(ids) == "table" then
+        local ok, ids = pcall(api.GetProfessionSpells, currentProfessionID, skillLineID)
+        if ok and type(ids) == "table" and #ids > 0 then
             recipeIDs = ids
-            recipeSource = "GetProfessionSpells (known only)"
-            result.complete = false
+            recipeSource = "GetProfessionSpells"
         end
     end
 
     if type(recipeIDs) ~= "table" or #recipeIDs == 0 then
-        result.message = "Enchanting is open, but this client has not returned a recipe list. Wait for the profession list to load, then press Rescan."
+        result.message = "Enchanting is open, but the client returned no recipe list. Wait for the recipe list to load, then press Rescan."
         self.EnchantingScan = result
         self.EnchantingRecipes = {}
         self.KnownEnchantingRecipes = {}
@@ -256,9 +339,11 @@ function ns:ScanEnchantingRecipes()
         return result
     end
 
-    result.source = recipeSource
-    local seen = {}
-    local getSpellName = C_Spell and C_Spell.GetSpellName
+    result.source = "Local Forever database + " .. tostring(recipeSource)
+    local knownByID = {}
+    local knownByName = {}
+    local profile = self:GetProfile()
+    local savedOffers = profile and profile.enchantingOffers or {}
 
     for _, recipeSpellID in ipairs(recipeIDs) do
         local infoOK, recipeInfo = false, nil
@@ -266,66 +351,113 @@ function ns:ScanEnchantingRecipes()
             infoOK, recipeInfo = pcall(api.GetRecipeInfo, recipeSpellID)
         end
 
-        if infoOK and type(recipeInfo) == "table"
-            and recipeInfo.isDummyRecipe ~= true
-            and recipeInfo.isEnchantingRecipe ~= false then
-            local recipeID = tonumber(recipeInfo.recipeID) or tonumber(recipeSpellID)
-            local key = tostring(recipeID)
-
-            if not seen[key] then
-                seen[key] = true
-                local recipeName = tostring(recipeInfo.name or "")
-                if recipeName == "" and type(getSpellName) == "function" then
-                    local nameOK, spellName = pcall(getSpellName, recipeSpellID)
-                    if nameOK then recipeName = tostring(spellName or "") end
+        if infoOK and type(recipeInfo) == "table" then
+            local learned = recipeInfo.learned
+            if learned == true or learned == false then
+                knownByID[tonumber(recipeSpellID)] = learned
+                if recipeInfo.recipeID then
+                    knownByID[tonumber(recipeInfo.recipeID)] = learned
                 end
-                if recipeName == "" then recipeName = "Enchant recipe " .. key end
+            elseif recipeSource == "GetProfessionSpells" then
+                knownByID[tonumber(recipeSpellID)] = true
+            end
 
-                local recipe = {
-                    key = key,
-                    recipeID = recipeID,
-                    spellID = tonumber(recipeSpellID),
-                    skillLineID = skillLineID,
-                    name = recipeName,
-                    learned = recipeInfo.learned,
-                    disabled = recipeInfo.disabled == true,
-                    sourceType = recipeInfo.sourceType,
-                }
+            local apiName = tostring(recipeInfo.name or "")
+            if apiName ~= "" then
+                knownByName[RecipeNameKey(apiName)] = learned == false and false or true
+            end
 
-                table.insert(result.recipes, recipe)
-                if recipe.learned == true then
-                    table.insert(result.knownRecipes, recipe)
-                elseif recipe.learned == false then
-                    table.insert(result.missingRecipes, recipe)
-                else
-                    table.insert(result.unknownRecipes, recipe)
+            -- Preserve offers saved by the earlier API recipeID key.
+            local apiRecipeID = tonumber(recipeInfo.recipeID)
+            local spellID = tonumber(recipeSpellID)
+            if apiRecipeID and spellID and apiRecipeID ~= spellID then
+                local oldKey = tostring(apiRecipeID)
+                local newKey = tostring(spellID)
+                if savedOffers[oldKey] and not savedOffers[newKey] then
+                    savedOffers[newKey] = savedOffers[oldKey]
                 end
             end
+        elseif recipeSource == "GetProfessionSpells" then
+            knownByID[tonumber(recipeSpellID)] = true
         end
     end
 
-    local sortByName = function(a, b)
-        return Lower(a.name) < Lower(b.name)
-    end
-    table.sort(result.recipes, sortByName)
-    table.sort(result.knownRecipes, sortByName)
-    table.sort(result.missingRecipes, sortByName)
-    table.sort(result.unknownRecipes, sortByName)
+    local canInspectRecipeInfo = type(api.GetRecipeInfo) == "function"
+    local knownCount, missingCount, unknownCount = 0, 0, 0
 
-    if result.complete then
-        result.message = string.format(
-            "%d known · %d missing Enchanting recipes detected.",
-            #result.knownRecipes,
-            #result.missingRecipes
-        )
-    elseif #result.knownRecipes > 0 then
-        result.message = string.format(
-            "%d known recipes detected. This client did not expose a complete unlearned-recipe list, so Missing is not conclusive.",
-            #result.knownRecipes
-        )
-    else
-        result.message = "Enchanting list loaded, but recipe learned-state data was unavailable."
+    for _, dbRecipe in ipairs(database.recipes) do
+        local recipeID = tonumber(dbRecipe.id)
+        local learned = knownByID[recipeID]
+        local liveInfo
+
+        if learned == nil and canInspectRecipeInfo then
+            local ok, info = pcall(api.GetRecipeInfo, recipeID)
+            if ok and type(info) == "table" and type(info.learned) == "boolean" then
+                learned = info.learned
+                liveInfo = info
+            end
+        end
+
+        if learned == nil then
+            local dbNameKey = RecipeNameKey(dbRecipe.name)
+            if knownByName[dbNameKey] ~= nil then
+                learned = knownByName[dbNameKey]
+            elseif recipeSource == "GetProfessionSpells" then
+                learned = false
+            else
+                -- The local reference database defines the full 226-recipe set.
+                -- Anything not returned by the character's learned recipe list
+                -- is treated as not learned.
+                learned = false
+            end
+        end
+
+        local localizedName = GetLiveRecipeName(recipeID, dbRecipe.name)
+        local description = GetLiveRecipeDescription(recipeID, localizedName, dbRecipe.kind)
+        local recipe = {
+            key = tostring(recipeID),
+            recipeID = recipeID,
+            spellID = recipeID,
+            name = localizedName,
+            englishName = dbRecipe.name,
+            description = description,
+            skill = dbRecipe.skill,
+            category = dbRecipe.category,
+            kind = dbRecipe.kind,
+            learned = learned,
+        }
+
+        table.insert(result.recipes, recipe)
+        if learned == true then
+            knownCount = knownCount + 1
+            table.insert(result.knownRecipes, recipe)
+        elseif learned == false then
+            missingCount = missingCount + 1
+            table.insert(result.missingRecipes, recipe)
+        else
+            unknownCount = unknownCount + 1
+            table.insert(result.unknownRecipes, recipe)
+        end
     end
+
+    table.sort(result.recipes, function(a, b)
+        if a.skill ~= b.skill then return a.skill < b.skill end
+        return Lower(a.name) < Lower(b.name)
+    end)
+    table.sort(result.knownRecipes, function(a, b)
+        return Lower(a.name) < Lower(b.name)
+    end)
+    table.sort(result.missingRecipes, function(a, b)
+        return Lower(a.name) < Lower(b.name)
+    end)
+
+    result.complete = (#database.recipes == 226 and unknownCount == 0)
+    result.message = string.format(
+        "%d / %d recipes known · %d missing.",
+        knownCount,
+        #database.recipes,
+        missingCount
+    )
 
     self.EnchantingScan = result
     self.EnchantingRecipes = result.recipes
