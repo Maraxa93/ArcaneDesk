@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1-alpha
+- Changed profession discovery to use the character's learned profession indices from GetProfessions and GetProfessionInfo.
+- Filtered Services and Profession Catalog to show only professions confirmed as learned by the current character.
+- Kept GetAllProfessionTradeSkillLines as a strict positive-skill fallback for clients without the learned-profession APIs.
+- Preserved learned primary and secondary profession detection, cached recipes and per-profession offers.
+
 ## 0.8.0-alpha
 - Added automatic detection of learned primary and secondary professions through the Forever TradeSkillUI API.
 - Added dynamic profession service cards with skill level, profession type, per-profession offer toggle and price.
