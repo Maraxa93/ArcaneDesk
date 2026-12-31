@@ -45,9 +45,8 @@ end
 function ns:CreateServicesPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
-
     Label(page, "Service catalogue", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Choose which services you offer and enter the price customers should see.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 640)
+    Label(page, "Enable a service category and set your general advertised price.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 640)
 
     self.serviceRows = {}
     for index, serviceId in ipairs(self.ServiceOrder or {}) do
@@ -60,17 +59,17 @@ function ns:CreateServicesPage(parent)
 
             Label(row, service.name, "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 8, -8)
             Label(row, service.description, "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 8, -31, 420)
-
             local status = Label(row, "Status: OFF", "GameFontNormalSmall", "TOPRIGHT", row, "TOPRIGHT", -118, -9)
+
             local toggle = Button(row, "Enable", 92, 24)
             toggle:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -29)
+            Label(row, "General advertised price", "GameFontNormalSmall", "BOTTOMLEFT", row, "BOTTOMLEFT", 8, 12)
 
-            Label(row, "Advertised price", "GameFontNormalSmall", "BOTTOMLEFT", row, "BOTTOMLEFT", 8, 12)
             local price = EditBox(row, 165, 48)
-            price:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 112, 7)
+            price:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 155, 7)
 
             local save = Button(row, "Save price", 92, 22)
-            save:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 292, 8)
+            save:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 335, 8)
 
             local id = service.id
             toggle:SetScript("OnClick", function()
@@ -90,19 +89,114 @@ function ns:CreateServicesPage(parent)
             end)
 
             self.serviceRows[id] = { status = status, toggle = toggle, price = price }
-            if index < #self.ServiceOrder then
-                AddSectionDivider(row, -101)
+            if index < #self.ServiceOrder then AddSectionDivider(row, -101) end
+        end
+    end
+    return page
+end
+
+function ns:CreateCatalogPage(parent)
+    local page = CreateFrame("Frame", nil, parent)
+    page:SetAllPoints(parent)
+    Label(page, "Service item catalogue", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
+    Label(page, "Choose the exact items and destinations you want to advertise. Each selection is saved locally.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 640)
+
+    self.catalogRows = {}
+    local categories = {
+        { id = "food", label = "Food" },
+        { id = "water", label = "Water" },
+        { id = "portals", label = "Portals" },
+    }
+    self.catalogCategoryButtons = {}
+    for index, category in ipairs(categories) do
+        local button = Button(page, category.label, 112, 25)
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 120), -60)
+        local categoryID = category.id
+        button:SetScript("OnClick", function()
+            self:ShowCatalogCategory(categoryID)
+        end)
+        self.catalogCategoryButtons[categoryID] = button
+
+        local definitions = self.Catalogs[categoryID] or {}
+        self.catalogRows[categoryID] = {}
+        for rowIndex, item in ipairs(definitions) do
+            local row = CreateFrame("Frame", nil, page)
+            row:SetSize(640, 43)
+            row:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -98 - ((rowIndex - 1) * 43))
+
+            local name = Label(row, item.name, "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 0, -4, 200)
+            local detail = Label(row, item.detail, "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 0, -22, 215)
+
+            local offer = Button(row, "Hidden", 78, 22)
+            offer:SetPoint("TOPLEFT", row, "TOPLEFT", 225, -8)
+
+            local price = EditBox(row, 125, 48)
+            price:SetPoint("TOPLEFT", row, "TOPLEFT", 315, -7)
+
+            local save = Button(row, "Save", 62, 22)
+            save:SetPoint("TOPLEFT", row, "TOPLEFT", 455, -8)
+
+            local categoryID, itemKey = category.id, item.key
+            offer:SetScript("OnClick", function()
+                local group = ns:GetProfile().catalog[categoryID]
+                ns:SetCatalogItemEnabled(categoryID, itemKey, not group[itemKey].enabled)
+            end)
+
+            local function SaveItemPrice()
+                ns:SetCatalogItemPrice(categoryID, itemKey, price:GetText())
+                price:ClearFocus()
+            end
+            save:SetScript("OnClick", SaveItemPrice)
+            price:SetScript("OnEnterPressed", SaveItemPrice)
+            price:SetScript("OnEscapePressed", function(self)
+                self:SetText(ns:GetProfile().catalog[categoryID][itemKey].price or "")
+                self:ClearFocus()
+            end)
+
+            self.catalogRows[categoryID][itemKey] = {
+                row = row, name = name, detail = detail, offer = offer, price = price,
+            }
+        end
+    end
+
+    self:ShowCatalogCategory("food")
+    return page
+end
+
+function ns:ShowCatalogCategory(categoryID)
+    self.currentCatalogCategory = categoryID
+    for category, rows in pairs(self.catalogRows or {}) do
+        for _, widgets in pairs(rows) do
+            if category == categoryID then widgets.row:Show() else widgets.row:Hide() end
+        end
+    end
+    self:RefreshCatalogUI()
+end
+
+function ns:RefreshCatalogUI()
+    local profile = self:GetProfile()
+    for category, rows in pairs(self.catalogRows or {}) do
+        local settings = profile.catalog[category] or {}
+        for key, widgets in pairs(rows) do
+            local config = settings[key]
+            if config then
+                widgets.offer:SetText(config.enabled and "Offered" or "Hidden")
+                widgets.name:SetText(widgets.name:GetText())
+                if not widgets.price:HasFocus() then
+                    widgets.price:SetText(config.price or "")
+                end
             end
         end
     end
 
-    return page
+    for category, button in pairs(self.catalogCategoryButtons or {}) do
+        button:SetText(category == self.currentCatalogCategory and ("[" .. category:upper() .. "]") or category:upper())
+    end
 end
 
 function ns:CreateProviderPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
-
     Label(page, "Provider profile", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
     Label(page, "Configure how your Mage service profile should appear to other players.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 640)
 
@@ -157,38 +251,30 @@ function ns:CreateProviderPage(parent)
     Label(page, "Your profile and prices are saved on this character. Enabling this setting does not publish you to a global list yet; player discovery will arrive in a later release.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -374, 610)
 
     self.providerWidgets = {
-        displayName = displayName,
-        note = note,
-        availability = availability,
-        toggle = toggle,
+        displayName = displayName, note = note, availability = availability, toggle = toggle,
     }
-
     return page
 end
 
 function ns:CreateOrdersPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
-
     Label(page, "Orders", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
     Label(page, "Order inbox is not active in this alpha release.", "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -58)
     Label(page, "This page is reserved for customer requests, accept/decline actions and order history. The current release does not send or receive messages and cannot discover other Mage providers.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -86, 610)
-
     return page
 end
 
 function ns:CreateSettingsPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
-
     Label(page, "Settings & information", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Mage Services " .. (self.VERSION or "0.2.0-alpha"), "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -58)
+    Label(page, "Mage Services " .. (self.VERSION or "0.3.0-alpha"), "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -58)
     Label(page, "Target interface: 16001 (WoW Forever 1.60.1)", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -84)
     Label(page, "Commands", "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -135)
     Label(page, "/msvc  - open or close Mage Services\n/mageservices  - alternative command", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -160, 610)
     AddSectionDivider(page, -220)
     Label(page, "Prices are text labels only. The addon does not collect gold, initiate trades, create portals or perform protected actions.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -244, 610)
-
     return page
 end
 
@@ -198,11 +284,9 @@ function ns:RefreshUI()
     for id, widgets in pairs(self.serviceRows or {}) do
         local config = profile.services[id]
         if config then
-            widgets.status:SetText(config.enabled and "Status: ACTIVE" or "Status: OFF")
+            widgets.status:SetText(config.enabled and "Status: ON" or "Status: OFF")
             widgets.toggle:SetText(config.enabled and "Disable" or "Enable")
-            if not widgets.price:HasFocus() then
-                widgets.price:SetText(config.price or "")
-            end
+            if not widgets.price:HasFocus() then widgets.price:SetText(config.price or "") end
         end
     end
 
@@ -210,23 +294,17 @@ function ns:RefreshUI()
         local provider = profile.provider
         self.providerWidgets.availability:SetText(provider.enabled and "Provider status: AVAILABLE (local)" or "Provider status: OFFLINE")
         self.providerWidgets.toggle:SetText(provider.enabled and "Disable provider profile" or "Enable provider profile")
-        if not self.providerWidgets.displayName:HasFocus() then
-            self.providerWidgets.displayName:SetText(provider.displayName or "")
-        end
-        if not self.providerWidgets.note:HasFocus() then
-            self.providerWidgets.note:SetText(provider.note or "")
-        end
+        if not self.providerWidgets.displayName:HasFocus() then self.providerWidgets.displayName:SetText(provider.displayName or "") end
+        if not self.providerWidgets.note:HasFocus() then self.providerWidgets.note:SetText(provider.note or "") end
     end
+
+    self:RefreshCatalogUI()
 end
 
 function ns:ShowTab(tabName)
     self.currentTab = tabName
     for name, page in pairs(self.pages or {}) do
-        if name == tabName then
-            page:Show()
-        else
-            page:Hide()
-        end
+        if name == tabName then page:Show() else page:Hide() end
     end
     self:RefreshUI()
 end
@@ -242,37 +320,26 @@ function ns:CreateMainFrame()
     frame:RegisterForDrag("LeftButton")
     frame:SetClampedToScreen(true)
 
-    -- Forever uses the modern Retail UI engine. Avoid stopping movement
-    -- during combat lockdown; the event resets our drag state if combat starts.
     local moving = false
     frame:RegisterEvent("PLAYER_REGEN_DISABLED")
     frame:SetScript("OnEvent", function(self, event)
-        if event == "PLAYER_REGEN_DISABLED" then
-            moving = false
-        end
+        if event == "PLAYER_REGEN_DISABLED" then moving = false end
     end)
     frame:SetScript("OnDragStart", function(self)
-        if InCombatLockdown and InCombatLockdown() then
-            return
-        end
+        if InCombatLockdown and InCombatLockdown() then return end
         moving = true
         self:StartMoving()
     end)
     frame:SetScript("OnDragStop", function(self)
-        if not moving then
-            return
-        end
+        if not moving then return end
         moving = false
-        if not (InCombatLockdown and InCombatLockdown()) then
-            self:StopMovingOrSizing()
-        end
+        if not (InCombatLockdown and InCombatLockdown()) then self:StopMovingOrSizing() end
     end)
 
     local title = Label(frame, "Mage Services", "GameFontHighlight", "TOP", frame, "TOP", 0, -8)
     title:SetWidth(260)
     title:SetJustifyH("CENTER")
-
-    local subtitle = Label(frame, "Universal Mage marketplace  |  " .. (self.VERSION or "0.2.0-alpha"), "GameFontNormalSmall", "TOP", frame, "TOP", 0, -34)
+    local subtitle = Label(frame, "Universal Mage marketplace  |  " .. (self.VERSION or "0.3.0-alpha"), "GameFontNormalSmall", "TOP", frame, "TOP", 0, -34)
     subtitle:SetWidth(450)
     subtitle:SetJustifyH("CENTER")
 
@@ -282,6 +349,7 @@ function ns:CreateMainFrame()
 
     local tabs = {
         { id = "services", label = "Services" },
+        { id = "catalog", label = "Item Catalog" },
         { id = "provider", label = "Provider" },
         { id = "orders", label = "Orders" },
         { id = "settings", label = "Settings" },
@@ -289,18 +357,17 @@ function ns:CreateMainFrame()
 
     self.pages = {}
     self.tabs = {}
-    local tabWidth = 155
+    local tabWidth = math.floor((MAIN_WIDTH - 36 - ((#tabs - 1) * 6)) / #tabs)
     for index, tab in ipairs(tabs) do
         local button = Button(frame, tab.label, tabWidth, 26)
-        button:SetPoint("TOPLEFT", frame, "TOPLEFT", 18 + ((index - 1) * (tabWidth + 7)), -68)
+        button:SetPoint("TOPLEFT", frame, "TOPLEFT", 18 + ((index - 1) * (tabWidth + 6)), -68)
         local tabID = tab.id
-        button:SetScript("OnClick", function()
-            self:ShowTab(tabID)
-        end)
+        button:SetScript("OnClick", function() self:ShowTab(tabID) end)
         self.tabs[tabID] = button
     end
 
     self.pages.services = self:CreateServicesPage(content)
+    self.pages.catalog = self:CreateCatalogPage(content)
     self.pages.provider = self:CreateProviderPage(content)
     self.pages.orders = self:CreateOrdersPage(content)
     self.pages.settings = self:CreateSettingsPage(content)
@@ -313,9 +380,7 @@ end
 SLASH_MAGESERVICES1 = "/mageservices"
 SLASH_MAGESERVICES2 = "/msvc"
 SlashCmdList.MAGESERVICES = function()
-    if not ns.mainFrame then
-        ns:CreateMainFrame()
-    end
+    if not ns.mainFrame then ns:CreateMainFrame() end
     if ns.mainFrame:IsShown() then
         ns.mainFrame:Hide()
     else
