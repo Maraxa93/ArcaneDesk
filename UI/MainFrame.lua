@@ -1705,6 +1705,7 @@ function ns:CreateProviderPage(parent)
         end
         ResizeProviderPanels(visibleCount)
     end)
+    ResizeProviderPanels(0)
 
     self.providerWidgets = {
         displayName = displayName,

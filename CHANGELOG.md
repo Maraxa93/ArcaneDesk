@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.8-alpha
+- Fixed Provider profile panels overflowing the main window after resizing smaller.
+- Added a clipped, scrollable Provider workspace with vertical mouse-wheel scrolling.
+- Stacked Provider editor and preview panels automatically when the window becomes narrow.
+
+
 ## 0.10.7-alpha
 - Fixed profession catalogue selection being reset by background scans and stale delayed Open/scan callbacks.
 - Added an in-catalogue Open [Profession] button for the selected non-Enchanting profession.
