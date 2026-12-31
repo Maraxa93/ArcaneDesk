@@ -24,6 +24,50 @@ local function SetTextureColor(texture, color)
     texture:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
 end
 
+local SPELL_ICON_CACHE = {}
+
+local function GetSpellIcon(spellID)
+    spellID = tonumber(spellID)
+    if not spellID then return nil end
+
+    if SPELL_ICON_CACHE[spellID] then
+        return SPELL_ICON_CACHE[spellID]
+    end
+
+    local icon
+    if C_Spell and type(C_Spell.GetSpellTexture) == "function" then
+        local ok, texture = pcall(C_Spell.GetSpellTexture, spellID)
+        if ok and texture then icon = texture end
+    end
+
+    if not icon and type(GetSpellTexture) == "function" then
+        local ok, texture = pcall(GetSpellTexture, spellID)
+        if ok and texture then icon = texture end
+    end
+
+    if not icon and type(GetSpellInfo) == "function" then
+        local ok, _, _, texture = pcall(GetSpellInfo, spellID)
+        if ok and texture then icon = texture end
+    end
+
+    if icon then
+        SPELL_ICON_CACHE[spellID] = icon
+    end
+    return icon
+end
+
+local function SetSpellIcon(texture, spellID)
+    if not texture then return end
+    local icon = GetSpellIcon(spellID)
+    if icon then
+        texture:SetTexture(icon)
+        texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        texture:Show()
+    else
+        texture:Hide()
+    end
+end
+
 local function Background(parent, color, layer)
     local texture = parent:CreateTexture(nil, layer or "BACKGROUND")
     SetTextureColor(texture, color)
@@ -367,8 +411,13 @@ function ns:CreateCatalogPage(parent)
             row:SetSize(640, 39)
             row:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -103 - ((rowIndex - 1) * 39))
 
-            local name = Label(row, item.name, "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 0, -3, 200)
-            local detail = Label(row, item.detail, "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 0, -21, 215)
+            local icon = row:CreateTexture(nil, "ARTWORK")
+            icon:SetSize(34, 34)
+            icon:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -2)
+            SetSpellIcon(icon, item.iconSpellID)
+
+            local name = Label(row, item.name, "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 42, -3, 178)
+            local detail = Label(row, item.detail, "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 42, -21, 180)
             local detected = Label(row, "Unknown", "GameFontNormalSmall", "TOPRIGHT", row, "TOPRIGHT", -8, -5, 90)
 
             local offer = Button(row, "Hidden", 78, 22)
@@ -399,7 +448,8 @@ function ns:CreateCatalogPage(parent)
             end)
 
             self.catalogRows[categoryID][itemKey] = {
-                row = row, name = name, detail = detail, detected = detected, offer = offer, price = price,
+                row = row, icon = icon, iconSpellID = item.iconSpellID,
+                name = name, detail = detail, detected = detected, offer = offer, price = price,
             }
         end
     end
@@ -435,6 +485,7 @@ function ns:RefreshCatalogUI()
         for key, widgets in pairs(rows) do
             local config = settings[key]
             if config then
+                SetSpellIcon(widgets.icon, widgets.iconSpellID)
                 widgets.offer:SetText(config.enabled and "Offered" or "Hidden")
                 if not widgets.price:HasFocus() then
                     widgets.price:SetText(config.price or "")
@@ -667,8 +718,13 @@ function ns:RefreshEnchantingUI()
         if not row then
             row = CreateFrame("Frame", nil, self.enchantingChild)
             row:SetSize(590, 58)
-            row.name = Label(row, "", "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 2, -5, 245)
-            row.description = Label(row, "", "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 2, -24, 245)
+
+            row.icon = row:CreateTexture(nil, "ARTWORK")
+            row.icon:SetSize(38, 38)
+            row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -10)
+
+            row.name = Label(row, "", "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 44, -5, 198)
+            row.description = Label(row, "", "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 44, -24, 198)
             if row.description.SetMaxLines then row.description:SetMaxLines(2) end
             row.state = Label(row, "", "GameFontHighlightSmall", "TOPRIGHT", row, "TOPRIGHT", -8, -6, 90)
 
@@ -702,6 +758,7 @@ function ns:RefreshEnchantingUI()
 
         row.name:SetText(recipe.name)
         row.description:SetText(recipe.description or "")
+        SetSpellIcon(row.icon, recipe.spellID or recipe.recipeID)
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", self.enchantingChild, "TOPLEFT", 4, -((index - 1) * 60) - 4)
 
