@@ -1008,8 +1008,8 @@ function ns:CreateEnchantingPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
 
-    Label(page, "Enchanting workshop", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Explore your recipes, check what is missing and manage the enchants you offer.",
+    Label(page, "Enchanting catalogue", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
+    Label(page, "Search recipes, filter by equipment slot and manage the enchants you offer.",
         "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 570)
 
     self.enchantingStatus = Label(page, "Open Enchanting to scan recipes.", "GameFontNormalSmall",
@@ -1037,6 +1037,7 @@ function ns:CreateEnchantingPage(parent)
     search:SetText("")
     search:SetScript("OnTextChanged", function(self)
         ns.enchantingSearchQuery = string.lower(self:GetText() or "")
+        if ns.enchantingScroll then ns.enchantingScroll:SetVerticalScroll(0) end
         ns:RefreshEnchantingUI()
     end)
     self.enchantingSearchBox = search
@@ -1067,10 +1068,43 @@ function ns:CreateEnchantingPage(parent)
         self.enchantingFilters[filterID] = button
     end
 
+    self.enchantingSlotFilters = {}
+    local slotFilters = {
+        { id = "all", label = "All slots" },
+        { id = "Chest", label = "Chest" },
+        { id = "Bracers", label = "Bracers" },
+        { id = "Cloak", label = "Cloak" },
+        { id = "Gloves", label = "Gloves" },
+        { id = "Boots", label = "Boots" },
+        { id = "Weapon", label = "Weapon" },
+        { id = "Two-Handed Weapon", label = "2H Weapon" },
+        { id = "Shield", label = "Shield" },
+        { id = "Off-Hand", label = "Off-hand" },
+        { id = "Necklace", label = "Necklace" },
+        { id = "Wands", label = "Wands" },
+        { id = "Staves", label = "Staves" },
+        { id = "Relics", label = "Relics" },
+        { id = "other", label = "Other" },
+    }
+
+    for index, filter in ipairs(slotFilters) do
+        local rowIndex = math.floor((index - 1) / 8)
+        local column = (index - 1) % 8
+        local button = Button(page, filter.label, 80, 22)
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + (column * 86), -148 - (rowIndex * 28))
+        local filterID = filter.id
+        button:SetScript("OnClick", function()
+            self.currentEnchantSlotFilter = filterID
+            if self.enchantingScroll then self.enchantingScroll:SetVerticalScroll(0) end
+            self:RefreshEnchantingUI()
+        end)
+        self.enchantingSlotFilters[filterID] = button
+    end
+
     self.enchantingResultCount = Label(page, "", "GameFontHighlightSmall",
         "TOPRIGHT", page, "TOPRIGHT", -30, -123, 170)
 
-    local scroll, child = CreateScrollArea(page, -150, -28)
+    local scroll, child = CreateScrollArea(page, -208, -28)
     self.enchantingScroll = scroll
     self.enchantingChild = child
     child:SetWidth(700)
@@ -1078,6 +1112,7 @@ function ns:CreateEnchantingPage(parent)
     self.enchantingEmpty = Label(child, "No recipes in this view. Open Enchanting and press Rescan.",
         "GameFontHighlight", "TOPLEFT", child, "TOPLEFT", 12, -14, 590)
     self.currentEnchantFilter = "known"
+    self.currentEnchantSlotFilter = "all"
     self.enchantingSearchQuery = ""
     return page
 end
@@ -1103,6 +1138,9 @@ function ns:RefreshEnchantingUI()
     for filterID, button in pairs(self.enchantingFilters or {}) do
         button:SetActive(filterID == filter, true)
     end
+    for slotID, button in pairs(self.enchantingSlotFilters or {}) do
+        button:SetActive(slotID == (self.currentEnchantSlotFilter or "all"), true)
+    end
 
     local sourceRecipes
     if filter == "missing" then
@@ -1114,15 +1152,39 @@ function ns:RefreshEnchantingUI()
     end
 
     local query = string.lower(self.enchantingSearchQuery or "")
+    local slotFilter = self.currentEnchantSlotFilter or "all"
+    local equipmentCategories = {
+        Chest = true,
+        Bracers = true,
+        Cloak = true,
+        Gloves = true,
+        Boots = true,
+        Weapon = true,
+        ["Two-Handed Weapon"] = true,
+        Shield = true,
+        ["Off-Hand"] = true,
+        ["Off-Hands"] = true,
+        Necklace = true,
+        Wands = true,
+        Staves = true,
+        Relics = true,
+    }
     local recipes = {}
     for _, recipe in ipairs(sourceRecipes) do
+        local category = tostring(recipe.category or "")
+        local slotMatches = slotFilter == "all"
+            or (slotFilter == "Off-Hand" and (category == "Off-Hand" or category == "Off-Hands"))
+            or (slotFilter == "other" and not equipmentCategories[category])
+            or (slotFilter ~= "all" and slotFilter ~= "Off-Hand" and slotFilter ~= "other"
+                and category == slotFilter)
         local searchable = string.lower(tostring(recipe.name or ""))
             .. " " .. string.lower(tostring(recipe.englishName or ""))
             .. " " .. string.lower(tostring(recipe.description or ""))
-            .. " " .. string.lower(tostring(recipe.category or ""))
+            .. " " .. string.lower(category)
             .. " " .. tostring(recipe.recipeID or "")
             .. " " .. tostring(recipe.spellID or "")
-        if query == "" or searchable:find(query, 1, true) then
+        local matchesQuery = query == "" or searchable:find(query, 1, true) ~= nil
+        if slotMatches and matchesQuery then
             table.insert(recipes, recipe)
         end
     end
@@ -1136,6 +1198,8 @@ function ns:RefreshEnchantingUI()
         emptyText = "No enchants match \"" .. query .. "\"."
     elseif filter == "missing" and not complete then
         emptyText = "A complete missing-recipe list is not available. Open Enchanting and press Rescan."
+    elseif slotFilter ~= "all" then
+        emptyText = "No Enchanting recipes found for " .. slotFilter .. "."
     elseif filter == "missing" then
         emptyText = "No missing Enchanting recipes detected."
     elseif filter == "all" then
@@ -1263,14 +1327,61 @@ end
 function ns:CreateProfessionCatalogPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
-    self.professionCatalogPage = page
+    self.professionsWorkspacePage = page
 
-    Label(page, "Profession catalogue", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Recipes loaded from the professions this character actually knows.",
-        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 620)
+    local professionsTab = Button(page, "Professions", 124, 28)
+    professionsTab:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -7)
+    professionsTab:SetScript("OnClick", function()
+        self:ShowProfessionSubTab("professions")
+    end)
 
-    self.professionCatalogStatus = Label(page, "Open a profession from Services and choose it here to browse its recipes.",
-        "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 8, -56, 640)
+    local enchantingTab = Button(page, "Enchanting", 124, 28)
+    enchantingTab:SetPoint("LEFT", professionsTab, "RIGHT", 8, 0)
+    enchantingTab:SetScript("OnClick", function()
+        self:ShowProfessionSubTab("enchanting")
+    end)
+
+    self.professionSubTabButtons = {
+        professions = professionsTab,
+        enchanting = enchantingTab,
+    }
+
+    local workspace = CreateFrame("Frame", nil, page)
+    workspace:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -42)
+    workspace:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+    self.professionsWorkspaceContent = workspace
+
+    local catalogue = CreateFrame("Frame", nil, workspace)
+    catalogue:SetAllPoints(workspace)
+    self.professionCatalogPage = catalogue
+
+    Label(catalogue, "Profession catalogue", "GameFontNormalLarge",
+        "TOPLEFT", catalogue, "TOPLEFT", 8, -8)
+    Label(catalogue, "Recipes loaded from the professions this character actually knows.",
+        "GameFontHighlightSmall", "TOPLEFT", catalogue, "TOPLEFT", 8, -32, 620)
+    self.professionCatalogStatus = Label(catalogue,
+        "Open a profession from Services and choose it here to browse its recipes.",
+        "GameFontNormalSmall", "TOPLEFT", catalogue, "TOPLEFT", 8, -56, 640)
+
+    Label(catalogue, "SEARCH RECIPES", "GameFontNormalSmall",
+        "TOPLEFT", catalogue, "TOPLEFT", 8, -88)
+        :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+    local search = EditBox(catalogue, 260, 64)
+    search:SetPoint("TOPLEFT", catalogue, "TOPLEFT", 112, -82)
+    search:SetText("")
+    search:SetScript("OnTextChanged", function(self)
+        ns.professionCatalogSearchQuery = string.lower(self:GetText() or "")
+        if ns.professionCatalogScroll then ns.professionCatalogScroll:SetVerticalScroll(0) end
+        ns:RefreshProfessionCatalogUI()
+    end)
+    self.professionCatalogSearchBox = search
+
+    local clearSearch = Button(catalogue, "Clear", 64, 24)
+    clearSearch:SetPoint("LEFT", search, "RIGHT", 8, 0)
+    clearSearch:SetScript("OnClick", function()
+        search:SetText("")
+        search:ClearFocus()
+    end)
 
     self.professionCatalogButtons = {}
     local filterIDs = {
@@ -1281,8 +1392,8 @@ function ns:CreateProfessionCatalogPage(parent)
     self.professionCatalogFilters = {}
 
     for index, filter in ipairs(filterIDs) do
-        local button = Button(page, filter.label, 104, 24)
-        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 112), -172)
+        local button = Button(catalogue, filter.label, 104, 24)
+        button:SetPoint("TOPLEFT", catalogue, "TOPLEFT", 8 + ((index - 1) * 112), -172)
         local filterID = filter.id
         button:SetScript("OnClick", function()
             self.currentProfessionRecipeFilter = filterID
@@ -1292,20 +1403,53 @@ function ns:CreateProfessionCatalogPage(parent)
         self.professionCatalogFilters[filterID] = button
     end
 
-    self.professionCatalogCount = Label(page, "0 recipes", "GameFontHighlightSmall",
-        "TOPRIGHT", page, "TOPRIGHT", -30, -178, 170)
+    self.professionCatalogCount = Label(catalogue, "0 recipes", "GameFontHighlightSmall",
+        "TOPRIGHT", catalogue, "TOPRIGHT", -30, -178, 170)
     self.professionCatalogCount:SetJustifyH("RIGHT")
 
-    local scroll, child = CreateScrollArea(page, -202, -28)
+    local scroll, child = CreateScrollArea(catalogue, -202, -28)
     self.professionCatalogScroll = scroll
     self.professionCatalogChild = child
     child:SetWidth(700)
     self.professionCatalogRows = {}
     self.professionCatalogEmpty = Label(child,
-        "No recipe data yet. Open & scan one of your professions in the Services tab.",
+        "No recipe data yet. Open & scan one of your professions from Services.",
         "GameFontHighlightSmall", "TOPLEFT", child, "TOPLEFT", 14, -18, 620)
     self.currentProfessionRecipeFilter = "known"
+    self.professionCatalogSearchQuery = ""
+
+    self.enchantingPage = self:CreateEnchantingPage(workspace)
+    self:ShowProfessionSubTab("professions")
     return page
+end
+
+function ns:ShowProfessionSubTab(tabName)
+    if InCombatLockdown and InCombatLockdown() then
+        print("|cffffaa55Mage Services:|r Profession navigation is locked during combat.")
+        return
+    end
+
+    local selectedTab = tabName == "enchanting" and "enchanting" or "professions"
+    self.currentProfessionSubTab = selectedTab
+
+    if self.professionCatalogPage then
+        if selectedTab == "professions" then self.professionCatalogPage:Show()
+        else self.professionCatalogPage:Hide() end
+    end
+    if self.enchantingPage then
+        if selectedTab == "enchanting" then self.enchantingPage:Show()
+        else self.enchantingPage:Hide() end
+    end
+
+    for name, button in pairs(self.professionSubTabButtons or {}) do
+        button:SetActive(name == selectedTab, true)
+    end
+
+    if selectedTab == "enchanting" then
+        self:RefreshEnchantingUI()
+    else
+        self:RefreshProfessionCatalogUI()
+    end
 end
 
 function ns:CreateProviderPage(parent)
@@ -1832,7 +1976,7 @@ function ns:RefreshProfessionCatalogUI()
             local rowIndex = math.floor((index - 1) / 6)
             button = Button(self.professionCatalogPage, profession.name, 112, 24)
             button:SetPoint("TOPLEFT", self.professionCatalogPage, "TOPLEFT",
-                8 + (column * 118), -78 - (rowIndex * 30))
+                8 + (column * 118), -112 - (rowIndex * 28))
             button:SetScript("OnClick", function()
                 self.currentProfessionCatalogKey = key
                 if self.professionCatalogScroll then self.professionCatalogScroll:SetVerticalScroll(0) end
@@ -1869,6 +2013,7 @@ function ns:RefreshProfessionCatalogUI()
     end
 
     local recipes = {}
+    local query = string.lower(tostring(self.professionCatalogSearchQuery or ""))
     if selected then
         local profile = self:GetProfile()
         local cache = profile.professionRecipeCache
@@ -1880,7 +2025,13 @@ function ns:RefreshProfessionCatalogUI()
                 local show = (filter == "known" and learned == true)
                     or (filter == "missing" and learned == false)
                     or (filter == "all")
-                if show then table.insert(recipes, recipe) end
+                local searchable = string.lower(tostring(recipe.name or ""))
+                    .. " " .. string.lower(tostring(recipe.description or ""))
+                    .. " " .. string.lower(tostring(recipe.category or ""))
+                    .. " " .. tostring(recipe.id or recipe.spellID or "")
+                    .. " " .. tostring(recipe.itemID or "")
+                local matchesQuery = query == "" or searchable:find(query, 1, true) ~= nil
+                if show and matchesQuery then table.insert(recipes, recipe) end
             end
         end
     end
@@ -1909,6 +2060,8 @@ function ns:RefreshProfessionCatalogUI()
             self.professionCatalogEmpty:SetText("No learned professions detected on this character.")
         elseif not cache then
             self.professionCatalogEmpty:SetText("No recipe snapshot yet. Open & scan " .. selected.name .. " from Services.")
+        elseif query ~= "" then
+            self.professionCatalogEmpty:SetText("No recipes match \"" .. query .. "\".")
         elseif self.currentProfessionRecipeFilter == "missing" then
             self.professionCatalogEmpty:SetText("No missing recipes were returned by the open profession list.")
         else
@@ -2352,7 +2505,7 @@ function ns:RefreshUI()
                     if enchantingProfession.skillLoaded then
                         widgets.description:SetText("Skill " .. tostring(enchantingProfession.skillLevel)
                             .. " / " .. tostring(enchantingProfession.maxSkillLevel)
-                            .. " · Recipe management in the Enchanting tab.")
+                            .. " · Recipe management in Professions > Enchanting.")
                     else
                         widgets.description:SetText("Profession detected · open Enchanting to load skill data.")
                     end
@@ -2559,9 +2712,9 @@ function ns:CreateMainFrame()
     local logo = CreateFrame("Frame", nil, header)
     logo:SetSize(38, 38)
     logo:SetPoint("LEFT", header, "LEFT", 18, 0)
-    Background(logo, { 0.28, 0.19, 0.12, 1 })
-    local logoText = Label(logo, "M", "GameFontNormalLarge", "CENTER", logo, "CENTER", 0, 0)
-    logoText:SetTextColor(0.98, 0.85, 0.61)
+    local logoTexture = logo:CreateTexture(nil, "ARTWORK")
+    logoTexture:SetAllPoints(logo)
+    logoTexture:SetTexture("Interface\\AddOns\\MageServices\\assets\\Mage-Services-Icon")
 
     local title = Label(header, "MAGE SERVICES", "GameFontNormalLarge", "TOPLEFT", header, "TOPLEFT", 68, -15, 300)
     title:SetTextColor(0.96, 0.88, 0.73)
@@ -2684,7 +2837,6 @@ function ns:CreateMainFrame()
         { id = "professions", label = "Professions" },
         { id = "catalog", label = "Item Catalog" },
         { id = "spellbook", label = "Spellbook" },
-        { id = "enchanting", label = "Enchanting" },
         { id = "provider", label = "Provider" },
         { id = "discovery", label = "Discovery" },
         { id = "orders", label = "Orders" },
@@ -2713,7 +2865,6 @@ function ns:CreateMainFrame()
     self.pages.professions = self:CreateProfessionCatalogPage(content)
     self.pages.catalog = self:CreateCatalogPage(content)
     self.pages.spellbook = self:CreateSpellbookPage(content)
-    self.pages.enchanting = self:CreateEnchantingPage(content)
     self.pages.provider = self:CreateProviderPage(content)
     self.pages.discovery = self:CreateProviderDiscoveryPage(content)
     self.pages.orders = self:CreateOrdersPage(content)

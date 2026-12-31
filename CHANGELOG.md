@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2-alpha
+- Moved Enchanting into the Professions workspace as an in-page tab.
+- Added recipe search to the general profession catalogue and equipment-slot filters to Enchanting.
+- Added the Mage Services book-and-stars icon to the in-game addon list and workspace header.
+
+
 ## 0.10.1-alpha
 - Added a diagnostic command to test addon-message communication through a shared temporary custom chat channel.
 - Added automatic ping replies from other Mage Services clients in the test channel.
