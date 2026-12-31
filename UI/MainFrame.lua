@@ -442,9 +442,13 @@ function ns:CreateServicesPage(parent)
                 "TOPLEFT", row, "TOPLEFT", 78, -43, 390)
             if description.SetMaxLines then description:SetMaxLines(2) end
 
-            local status = Label(row, "● OFFLINE", "GameFontNormalSmall",
+            local status = Label(row, "OFFLINE", "GameFontNormalSmall",
                 "TOPRIGHT", row, "TOPRIGHT", -16, -18, 110)
             status:SetJustifyH("RIGHT")
+            local statusDot = row:CreateTexture(nil, "ARTWORK")
+            statusDot:SetSize(7, 7)
+            statusDot:SetPoint("RIGHT", status, "LEFT", -7, 0)
+            statusDot:SetColorTexture(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3], 1)
 
             local toggle = Button(row, "Enable service", 126, 27)
             toggle:SetPoint("TOPRIGHT", row, "TOPRIGHT", -16, -48)
@@ -478,7 +482,8 @@ function ns:CreateServicesPage(parent)
             end)
 
             self.serviceRows[id] = {
-                status = status, toggle = toggle, price = price, icon = icon,
+                status = status, statusDot = statusDot,
+                toggle = toggle, price = price, icon = icon,
             }
         end
     end
@@ -1108,8 +1113,12 @@ function ns:CreateProviderPage(parent)
 
     local previewName = Label(preview, "Your Mage name", "GameFontNormalLarge",
         "TOPLEFT", preview, "TOPLEFT", 16, -62, 310)
-    local previewStatus = Label(preview, "● OFFLINE", "GameFontNormalSmall",
-        "TOPLEFT", preview, "TOPLEFT", 16, -92, 310)
+    local previewStatusDot = preview:CreateTexture(nil, "ARTWORK")
+    previewStatusDot:SetSize(7, 7)
+    previewStatusDot:SetPoint("TOPLEFT", preview, "TOPLEFT", 17, -91)
+    previewStatusDot:SetColorTexture(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3], 1)
+    local previewStatus = Label(preview, "OFFLINE", "GameFontNormalSmall",
+        "TOPLEFT", preview, "TOPLEFT", 30, -92, 296)
     local previewNote = Label(preview, "Your provider note will appear here.",
         "GameFontHighlightSmall", "TOPLEFT", preview, "TOPLEFT", 16, -119, 310)
     if previewNote.SetMaxLines then previewNote:SetMaxLines(3) end
@@ -1148,6 +1157,7 @@ function ns:CreateProviderPage(parent)
         statusButtons = statusButtons,
         previewName = previewName,
         previewStatus = previewStatus,
+        previewStatusDot = previewStatusDot,
         previewNote = previewNote,
         previewRows = previewRows,
     }
@@ -1157,9 +1167,101 @@ end
 function ns:CreateOrdersPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
-    Label(page, "Orders", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Order inbox is not active in this alpha release.", "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -58)
-    Label(page, "This page is reserved for customer requests, accept/decline actions and order history. The current release does not send or receive messages and cannot discover other Mage providers.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -86, 610)
+
+    Label(page, "Orders & requests", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
+    Label(page, "Manage incoming service requests and track each order through completion.",
+        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 650)
+
+    local form = CreatePanel(page, 690, 104, 6, -62, COLORS.card)
+    local formAccent = form:CreateTexture(nil, "ARTWORK")
+    formAccent:SetHeight(2)
+    formAccent:SetPoint("TOPLEFT", form, "TOPLEFT", 1, -1)
+    formAccent:SetPoint("TOPRIGHT", form, "TOPRIGHT", -1, -1)
+    SetTextureColor(formAccent, COLORS.gold)
+
+    Label(form, "ADD LOCAL ORDER", "GameFontNormalSmall", "TOPLEFT", form, "TOPLEFT", 12, -15, 150)
+        :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+
+    local buyer = EditBox(form, 104, 48)
+    buyer:SetPoint("TOPLEFT", form, "TOPLEFT", 12, -39)
+    buyer:SetText("")
+
+    local service = EditBox(form, 124, 64)
+    service:SetPoint("TOPLEFT", form, "TOPLEFT", 124, -39)
+    service:SetText("")
+
+    local request = EditBox(form, 178, 120)
+    request:SetPoint("TOPLEFT", form, "TOPLEFT", 256, -39)
+    request:SetText("")
+
+    local price = EditBox(form, 86, 24)
+    price:SetPoint("TOPLEFT", form, "TOPLEFT", 442, -39)
+    price:SetText("")
+
+    Label(form, "CUSTOMER", "GameFontNormalSmall", "TOPLEFT", form, "TOPLEFT", 12, -28, 100)
+        :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+    Label(form, "SERVICE", "GameFontNormalSmall", "TOPLEFT", form, "TOPLEFT", 124, -28, 120)
+        :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+    Label(form, "REQUEST DETAILS", "GameFontNormalSmall", "TOPLEFT", form, "TOPLEFT", 256, -28, 180)
+        :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+    Label(form, "PRICE", "GameFontNormalSmall", "TOPLEFT", form, "TOPLEFT", 442, -28, 80)
+        :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+
+    local addOrder = Button(form, "Add order", 104, 27)
+    addOrder:SetPoint("TOPLEFT", form, "TOPLEFT", 540, -39)
+
+    self.ordersFormStatus = Label(form, "Local entries only — online requests will be enabled after cross-client testing.",
+        "GameFontHighlightSmall", "BOTTOMLEFT", form, "BOTTOMLEFT", 12, 10, 650)
+
+    addOrder:SetScript("OnClick", function()
+        local ok, result = ns:CreateLocalOrder(buyer:GetText(), service:GetText(), request:GetText(), price:GetText())
+        if ok then
+            buyer:SetText("")
+            service:SetText("")
+            request:SetText("")
+            price:SetText("")
+            buyer:ClearFocus()
+            service:ClearFocus()
+            request:ClearFocus()
+            price:ClearFocus()
+            self.ordersFormStatus:SetText("Local order added to the inbox.")
+            self.ordersFormStatus:SetTextColor(COLORS.green[1], COLORS.green[2], COLORS.green[3])
+        else
+            self.ordersFormStatus:SetText(tostring(result))
+            self.ordersFormStatus:SetTextColor(COLORS.red[1], COLORS.red[2], COLORS.red[3])
+        end
+    end)
+
+    self.orderFilters = {}
+    local filters = {
+        { id = "all", label = "All" },
+        { id = "pending", label = "Pending" },
+        { id = "active", label = "Accepted" },
+        { id = "history", label = "History" },
+    }
+    for index, filter in ipairs(filters) do
+        local button = Button(page, filter.label, 104, 25)
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 112), -178)
+        local filterID = filter.id
+        button:SetScript("OnClick", function()
+            self.currentOrderFilter = filterID
+            if self.ordersScroll then self.ordersScroll:SetVerticalScroll(0) end
+            self:RefreshOrdersUI()
+        end)
+        self.orderFilters[filterID] = button
+    end
+
+    self.orderCount = Label(page, "0 orders", "GameFontHighlightSmall",
+        "TOPRIGHT", page, "TOPRIGHT", -30, -184, 170)
+
+    local scroll, child = CreateScrollArea(page, -210, -28)
+    self.ordersScroll = scroll
+    self.ordersChild = child
+    child:SetWidth(700)
+    self.orderRows = {}
+    self.ordersEmpty = Label(child, "No orders in this view. Add a local order above to try the workflow.",
+        "GameFontHighlight", "TOPLEFT", child, "TOPLEFT", 12, -14, 590)
+    self.currentOrderFilter = "all"
     return page
 end
 
@@ -1176,6 +1278,145 @@ function ns:CreateSettingsPage(parent)
     return page
 end
 
+function ns:RefreshOrdersUI()
+    if not self.ordersChild then return end
+
+    local orders = self:GetOrders()
+    local filter = self.currentOrderFilter or "all"
+    local visible = {}
+
+    for _, order in ipairs(orders) do
+        local status = tostring(order.status or "pending")
+        local show = filter == "all"
+            or (filter == "pending" and status == "pending")
+            or (filter == "active" and status == "accepted")
+            or (filter == "history" and (status == "completed" or status == "declined" or status == "cancelled"))
+        if show then table.insert(visible, order) end
+    end
+
+    table.sort(visible, function(a, b)
+        return (tonumber(a.createdAt) or 0) > (tonumber(b.createdAt) or 0)
+    end)
+
+    local pendingCount, activeCount = 0, 0
+    for _, order in ipairs(orders) do
+        if order.status == "pending" then pendingCount = pendingCount + 1 end
+        if order.status == "accepted" then activeCount = activeCount + 1 end
+    end
+
+    if self.orderCount then
+        self.orderCount:SetText(tostring(#visible) .. " shown  ·  " .. tostring(pendingCount)
+            .. " pending  ·  " .. tostring(activeCount) .. " active")
+    end
+
+    for filterID, button in pairs(self.orderFilters or {}) do
+        button:SetActive(filterID == filter, true)
+    end
+
+    if #visible == 0 then
+        self.ordersEmpty:SetText(filter == "pending" and "No pending orders."
+            or filter == "active" and "No accepted orders in progress."
+            or filter == "history" and "No completed or declined orders yet."
+            or "No orders yet. Add a local order above to try the workflow.")
+        self.ordersEmpty:Show()
+    else
+        self.ordersEmpty:Hide()
+    end
+
+    local rowHeight = 88
+    for index, order in ipairs(visible) do
+        local row = self.orderRows[tostring(order.id)]
+        if not row then
+            row = CreateFrame("Frame", nil, self.ordersChild)
+            row:SetSize(670, 80)
+            Background(row, COLORS.card)
+            Outline(row)
+
+            row.buyer = Label(row, "", "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 14, -12, 270)
+            row.detail = Label(row, "", "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 14, -35, 290)
+            if row.detail.SetMaxLines then row.detail:SetMaxLines(2) end
+            row.request = Label(row, "", "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 14, -57, 300)
+            if row.request.SetMaxLines then row.request:SetMaxLines(1) end
+
+            row.price = Label(row, "", "GameFontNormalSmall", "TOPLEFT", row, "TOPLEFT", 330, -20, 92)
+            row.price:SetJustifyH("RIGHT")
+
+            row.status = Label(row, "", "GameFontNormalSmall", "TOPRIGHT", row, "TOPRIGHT", -12, -12, 104)
+            row.status:SetJustifyH("RIGHT")
+
+            row.primary = Button(row, "", 78, 23)
+            row.primary:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -94, 10)
+            row.secondary = Button(row, "", 72, 23)
+            row.secondary:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -12, 10)
+
+            self.orderRows[tostring(order.id)] = row
+        end
+
+        row.buyer:SetText(tostring(order.buyer or "Unknown customer"))
+        row.detail:SetText(tostring(order.service or "Service") .. "  ·  " .. tostring(order.createdAt and date and date("%d %b %H:%M", order.createdAt) or "Local order"))
+        row.request:SetText(tostring(order.request or ""))
+        local priceText = tostring(order.price or "")
+        row.price:SetText(priceText ~= "" and priceText or "On request")
+
+        local status = tostring(order.status or "pending")
+        local statusLabels = {
+            pending = "PENDING",
+            accepted = "ACCEPTED",
+            declined = "DECLINED",
+            completed = "COMPLETED",
+            cancelled = "CANCELLED",
+        }
+        local statusColors = {
+            pending = { 0.9, 0.68, 0.34 },
+            accepted = COLORS.green,
+            declined = COLORS.red,
+            completed = COLORS.green,
+            cancelled = COLORS.muted,
+        }
+        local color = statusColors[status] or COLORS.muted
+        row.status:SetText(statusLabels[status] or string.upper(status))
+        row.status:SetTextColor(color[1], color[2], color[3])
+
+        row.primary:Hide()
+        row.secondary:Hide()
+        if status == "pending" then
+            row.primary:SetText("Accept")
+            row.primary:SetScript("OnClick", function()
+                ns:SetOrderStatus(order.id, "accepted")
+            end)
+            row.secondary:SetText("Decline")
+            row.secondary:SetScript("OnClick", function()
+                ns:SetOrderStatus(order.id, "declined")
+            end)
+            row.primary:Show()
+            row.secondary:Show()
+        elseif status == "accepted" then
+            row.primary:SetText("Complete")
+            row.primary:SetScript("OnClick", function()
+                ns:SetOrderStatus(order.id, "completed")
+            end)
+            row.secondary:SetText("Cancel")
+            row.secondary:SetScript("OnClick", function()
+                ns:SetOrderStatus(order.id, "cancelled")
+            end)
+            row.primary:Show()
+            row.secondary:Show()
+        end
+
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", self.ordersChild, "TOPLEFT", 4, -4 - ((index - 1) * rowHeight))
+        row:Show()
+    end
+
+    local visibleIDs = {}
+    for _, order in ipairs(visible) do visibleIDs[tostring(order.id)] = true end
+    for id, row in pairs(self.orderRows) do
+        if not visibleIDs[id] then row:Hide() end
+    end
+
+    self.ordersChild:SetHeight(math.max(48, (#visible * rowHeight) + 8))
+end
+
 function ns:RefreshUI()
     local profile = self:GetProfile()
 
@@ -1183,12 +1424,12 @@ function ns:RefreshUI()
         local config = profile.services[id]
         if config then
             local enabled = config.enabled == true
-            widgets.status:SetText(enabled and "● AVAILABLE" or "● OFFLINE")
-            widgets.status:SetTextColor(
-                enabled and COLORS.green[1] or COLORS.muted[1],
-                enabled and COLORS.green[2] or COLORS.muted[2],
-                enabled and COLORS.green[3] or COLORS.muted[3]
-            )
+            widgets.status:SetText(enabled and "AVAILABLE" or "OFFLINE")
+            local color = enabled and COLORS.green or COLORS.muted
+            widgets.status:SetTextColor(color[1], color[2], color[3])
+            if widgets.statusDot then
+                widgets.statusDot:SetColorTexture(color[1], color[2], color[3], 1)
+            end
             widgets.toggle:SetText(enabled and "Disable service" or "Enable service")
             widgets.toggle:SetActive(enabled, true)
             if not widgets.price:HasFocus() then
@@ -1211,8 +1452,8 @@ function ns:RefreshUI()
 
     if self.providerWidgets then
         local widgets = self.providerWidgets
-        local statusLabel = providerStatus == "available" and "● AVAILABLE"
-            or providerStatus == "busy" and "● BUSY" or "● OFFLINE"
+        local statusLabel = providerStatus == "available" and "AVAILABLE"
+            or providerStatus == "busy" and "BUSY" or "OFFLINE"
 
         if not widgets.displayName:HasFocus() then
             widgets.displayName:SetText(provider.displayName or "")
@@ -1231,6 +1472,9 @@ function ns:RefreshUI()
             widgets.previewName:SetText(displayName ~= "" and displayName or "Your Mage name")
             widgets.previewStatus:SetText(statusLabel)
             widgets.previewStatus:SetTextColor(statusColor[1], statusColor[2], statusColor[3])
+            if widgets.previewStatusDot then
+                widgets.previewStatusDot:SetColorTexture(statusColor[1], statusColor[2], statusColor[3], 1)
+            end
             local note = tostring(provider.note or "")
             widgets.previewNote:SetText(note ~= "" and note or "Your provider note will appear here.")
         end
@@ -1252,6 +1496,7 @@ function ns:RefreshUI()
     self:RefreshCatalogUI()
     self:RefreshSpellbookUI()
     self:RefreshEnchantingUI()
+    self:RefreshOrdersUI()
     self:RefreshOverviewUI()
 end
 
