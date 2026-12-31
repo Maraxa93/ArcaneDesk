@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.5-alpha
+- Added secure Make buttons to Food, Water and Portal entries in Item Catalog.
+- Matched each catalogue entry to the learned spell ID detected by the Spellbook scanner.
+- Disabled Make for spells that are not learned; no spell is cast automatically.
+- Used SecureActionButtonTemplate attributes so casting is performed by the player's click.
+- Locked workspace navigation and open/close actions during combat while leaving prepared Make buttons usable.
+- Deferred UI refreshes and secure spell-attribute changes until combat ends.
+
 ## 0.8.4-alpha
 - Added in-game hover tooltips to profession catalogue and Enchanting recipe rows.
 - Captured output item links, item IDs and recipe links from Forever's TradeSkillUI APIs during scans.
