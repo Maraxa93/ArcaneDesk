@@ -4,7 +4,7 @@
 ## Author: Maraxa93
 ## Version: 0.10.25-alpha
 ## IconTexture: Interface\AddOns\ArcaneDesk\assets\ArcaneDesk-Icon
-## SavedVariables: ArcaneDeskDB
+## SavedVariablesPerCharacter: ArcaneDeskDB
 
 Core.lua
 Database.lua
