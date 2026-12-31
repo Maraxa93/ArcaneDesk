@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.5-alpha
+- Fixed overlapping recipe names and descriptions in the Enchanting catalogue by increasing row height and separating text areas.
+- Vertically centered recipe icons and offer/price controls in the taller rows.
+
 ## 0.6.4-alpha
 - Added in-game spell icons to Enchanting recipe rows when the client exposes the recipe spell texture.
 - Added Conjure Food and Conjure Water rank icons using their WoW Forever spell IDs.
