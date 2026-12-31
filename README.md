@@ -87,11 +87,11 @@ Run the Lua 5.1 unit tests from the repository root with:
 lua5.1 tests/run.lua
 ```
 
-The test suite covers provider-summary generation, remote-order deduplication, acknowledgement validation, reload recovery, buyer status notifications, gold-receipt validation, immutable receipts, order-history clearing and totals, status transitions and send-failure rollback. It complements, but does not replace, a live test with two WoW clients.
+The test suite covers provider-summary generation, remote-order deduplication, acknowledgement validation, reload recovery, buyer status notifications, gold-receipt validation, immutable receipts, period-based gold history reporting, data retention and totals, status transitions and send-failure rollback. It complements, but does not replace, a live test with two WoW clients.
 
 ## Installation
 
-1. Download the latest ZIP from the [ArcaneDesk repository](https://github.com/Maraxa93/ArcaneDesk).
+1. Download the latest ZIP from the [ArcaneDesk repository](https://github.com/Maraxa93/MageServices).
 2. Extract the `ArcaneDesk` folder into `Interface/AddOns`.
 3. Make sure `ArcaneDesk.toc` is directly inside the `ArcaneDesk` folder.
 4. Restart the game or type `/reload`.
