@@ -658,27 +658,33 @@ function ns:CreateSpellbookPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
 
-    Label(page, "Spellbook detection", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Mage service spells found in your character's current spellbook.",
-        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 500)
+    Label(page, "Spellbook", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
+    Label(page, "Your learned Mage utility spells, grouped by service type.",
+        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 540)
 
     self.spellbookStatus = Label(page, "Waiting for spellbook scan...", "GameFontNormalSmall",
-        "TOPLEFT", page, "TOPLEFT", 8, -56, 500)
+        "TOPLEFT", page, "TOPLEFT", 8, -57, 670)
 
-    local rescan = Button(page, "Rescan spellbook", 130, 24)
-    rescan:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -48)
+    self.spellbookCounts = Label(page, "FOOD 0   ·   WATER 0   ·   PORTALS 0",
+        "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 8, -79, 480)
+    self.spellbookCounts:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+
+    local rescan = Button(page, "Rescan spellbook", 130, 25)
+    rescan:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -10)
     rescan:SetScript("OnClick", function()
-        if ns.ScanSpellbook then ns:ScanSpellbook() end
+        if ns.ScanSpellbook then ns.ScanSpellbook() end
     end)
 
-    local scroll, child = CreateScrollArea(page, -88, -28)
+    local scroll, child = CreateScrollArea(page, -106, -28)
     self.spellbookScroll = scroll
     self.spellbookChild = child
+    child:SetWidth(700)
     self.spellbookRows = {}
-    self.spellbookEmpty = Label(child, "No matching Mage service spells detected yet.",
-        "GameFontHighlight", "TOPLEFT", child, "TOPLEFT", 8, -12, 560)
+    self.spellbookEmpty = Label(child, "No Mage service spells detected yet. Learn a Conjure or Portal spell, then rescan.",
+        "GameFontHighlight", "TOPLEFT", child, "TOPLEFT", 12, -14, 580)
     return page
 end
+
 function ns:RefreshSpellbookUI()
     local scan = self.SpellScan
     if not self.spellbookStatus then return end
@@ -689,6 +695,15 @@ function ns:RefreshSpellbookUI()
         self.spellbookStatus:SetText(scan and scan.message or "Waiting for spellbook scan...")
     end
 
+    local counts = scan and scan.counts or {}
+    if self.spellbookCounts then
+        self.spellbookCounts:SetText(
+            "FOOD  " .. tostring(counts.food or 0)
+            .. "     WATER  " .. tostring(counts.water or 0)
+            .. "     PORTALS  " .. tostring(counts.portals or 0)
+        )
+    end
+
     local spells = scan and scan.relevantSpells or {}
     if #spells == 0 then
         self.spellbookEmpty:Show()
@@ -696,38 +711,43 @@ function ns:RefreshSpellbookUI()
         self.spellbookEmpty:Hide()
     end
 
-    local rowHeight = 66
+    local rowHeight = 78
     for index, spell in ipairs(spells) do
         local row = self.spellbookRows[index]
         if not row then
             row = CreateFrame("Frame", nil, self.spellbookChild)
-            row:SetSize(640, 60)
+            row:SetSize(670, 70)
             Background(row, COLORS.card)
+            Outline(row)
 
             row.icon = row:CreateTexture(nil, "ARTWORK")
-            row.icon:SetSize(42, 42)
-            row.icon:SetPoint("LEFT", row, "LEFT", 10, 0)
+            row.icon:SetSize(46, 46)
+            row.icon:SetPoint("LEFT", row, "LEFT", 12, 0)
 
-            row.name = Label(row, "", "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 62, -13, 400)
-            row.detail = Label(row, "", "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 62, -35, 400)
-            row.category = Label(row, "", "GameFontNormalSmall", "TOPRIGHT", row, "TOPRIGHT", -14, -22, 90)
+            row.name = Label(row, "", "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 72, -15, 420)
+            row.detail = Label(row, "", "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 72, -39, 410)
+            row.category = Label(row, "", "GameFontNormalSmall", "TOPRIGHT", row, "TOPRIGHT", -16, -27, 100)
+            row.category:SetJustifyH("RIGHT")
+
             self.spellbookRows[index] = row
         end
 
         SetSpellIcon(row.icon, spell.spellID)
         row.name:SetText(spell.name or "Unknown spell")
+
         local detail = tostring(spell.subName or "")
-        if detail == "" then
-            detail = "Known Mage service spell"
+        if detail == "" then detail = "Known Mage service spell" end
+        if tostring(spell.skillLine or "") ~= "" then
+            detail = detail .. "  ·  " .. tostring(spell.skillLine)
         end
         row.detail:SetText(detail)
 
         local category = string.upper(tostring(spell.category or "SERVICE"))
         row.category:SetText(category)
         if spell.category == "food" then
-            row.category:SetTextColor(0.83, 0.68, 0.42)
+            row.category:SetTextColor(0.86, 0.70, 0.43)
         elseif spell.category == "water" then
-            row.category:SetTextColor(0.46, 0.72, 0.9)
+            row.category:SetTextColor(0.48, 0.73, 0.92)
         else
             row.category:SetTextColor(COLORS.green[1], COLORS.green[2], COLORS.green[3])
         end
@@ -742,35 +762,37 @@ function ns:RefreshSpellbookUI()
     end
     self.spellbookChild:SetHeight(math.max(48, (#spells * rowHeight) + 8))
 end
+
 function ns:CreateEnchantingPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
 
-    Label(page, "Enchanting catalogue", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Compare learned enchants with recipes your character has not learned yet.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 480)
+    Label(page, "Enchanting workshop", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
+    Label(page, "Explore your recipes, check what is missing and manage the enchants you offer.",
+        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 570)
 
-    self.enchantingStatus = Label(page, "Open Enchanting to scan recipes.", "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 8, -56, 480)
+    self.enchantingStatus = Label(page, "Open Enchanting to scan recipes.", "GameFontNormalSmall",
+        "TOPLEFT", page, "TOPLEFT", 8, -56, 500)
 
-    local open = Button(page, "Open Enchanting", 126, 24)
+    local open = Button(page, "Open Enchanting", 126, 25)
     open:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -8)
     open:SetScript("OnClick", function()
-        if ns.OpenEnchantingProfession then
-            ns:OpenEnchantingProfession()
-        end
+        if ns.OpenEnchantingProfession then ns:OpenEnchantingProfession() end
     end)
 
-    local rescan = Button(page, "Rescan", 78, 22)
+    local rescan = Button(page, "Rescan", 78, 23)
     rescan:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -38)
     rescan:SetScript("OnClick", function()
         if ns.ScanEnchantingRecipes then
-            ns:ScanEnchantingRecipes()
+            ns.ScanEnchantingRecipes()
             ns:RefreshUI()
         end
     end)
 
-    Label(page, "Search", "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 8, -88)
-    local search = EditBox(page, 245, 64)
-    search:SetPoint("TOPLEFT", page, "TOPLEFT", 62, -82)
+    Label(page, "SEARCH RECIPES", "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 8, -88)
+        :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+    local search = EditBox(page, 260, 64)
+    search:SetPoint("TOPLEFT", page, "TOPLEFT", 112, -82)
     search:SetText("")
     search:SetScript("OnTextChanged", function(self)
         ns.enchantingSearchQuery = string.lower(self:GetText() or "")
@@ -778,7 +800,7 @@ function ns:CreateEnchantingPage(parent)
     end)
     self.enchantingSearchBox = search
 
-    local clearSearch = Button(page, "Clear", 64, 23)
+    local clearSearch = Button(page, "Clear", 64, 24)
     clearSearch:SetPoint("LEFT", search, "RIGHT", 8, 0)
     clearSearch:SetScript("OnClick", function()
         search:SetText("")
@@ -789,27 +811,31 @@ function ns:CreateEnchantingPage(parent)
     local filters = {
         { id = "known", label = "Known" },
         { id = "missing", label = "Missing" },
-        { id = "all", label = "All" },
+        { id = "all", label = "All recipes" },
     }
 
     for index, filter in ipairs(filters) do
-        local button = Button(page, filter.label, 112, 23)
-        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 120), -113)
+        local button = Button(page, filter.label, 116, 26)
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 124), -116)
         local filterID = filter.id
         button:SetScript("OnClick", function()
             self.currentEnchantFilter = filterID
+            if self.enchantingScroll then self.enchantingScroll:SetVerticalScroll(0) end
             self:RefreshEnchantingUI()
         end)
         self.enchantingFilters[filterID] = button
     end
 
-    self.enchantingResultCount = Label(page, "", "GameFontHighlightSmall", "TOPRIGHT", page, "TOPRIGHT", -30, -119, 170)
+    self.enchantingResultCount = Label(page, "", "GameFontHighlightSmall",
+        "TOPRIGHT", page, "TOPRIGHT", -30, -123, 170)
 
-    local scroll, child = CreateScrollArea(page, -144, -28)
+    local scroll, child = CreateScrollArea(page, -150, -28)
     self.enchantingScroll = scroll
     self.enchantingChild = child
+    child:SetWidth(700)
     self.enchantingRows = {}
-    self.enchantingEmpty = Label(child, "No recipes in this view. Open Enchanting and press Rescan.", "GameFontHighlight", "TOPLEFT", child, "TOPLEFT", 4, -4, 560)
+    self.enchantingEmpty = Label(child, "No recipes in this view. Open Enchanting and press Rescan.",
+        "GameFontHighlight", "TOPLEFT", child, "TOPLEFT", 12, -14, 590)
     self.currentEnchantFilter = "known"
     self.enchantingSearchQuery = ""
     return page
@@ -827,9 +853,9 @@ function ns:RefreshEnchantingUI()
 
     local complete = scan and scan.complete == true
     if self.enchantingFilters then
-        self.enchantingFilters.known:SetText("Known (" .. tostring(#known) .. ")")
-        self.enchantingFilters.missing:SetText(complete and ("Missing (" .. tostring(#missing) .. ")") or "Missing (?)")
-        self.enchantingFilters.all:SetText("All (" .. tostring(#all) .. ")")
+        self.enchantingFilters.known:SetText("Known  " .. tostring(#known))
+        self.enchantingFilters.missing:SetText(complete and ("Missing  " .. tostring(#missing)) or "Missing  ?")
+        self.enchantingFilters.all:SetText("All recipes  " .. tostring(#all))
     end
 
     local filter = self.currentEnchantFilter or "known"
@@ -861,7 +887,7 @@ function ns:RefreshEnchantingUI()
     end
 
     if self.enchantingResultCount then
-        self.enchantingResultCount:SetText(tostring(#recipes) .. " shown")
+        self.enchantingResultCount:SetText(tostring(#recipes) .. " recipes shown")
     end
 
     local emptyText
@@ -884,33 +910,40 @@ function ns:RefreshEnchantingUI()
         self.enchantingEmpty:Hide()
     end
 
+    local rowHeight = 90
     for index, recipe in ipairs(recipes) do
         local row = self.enchantingRows[recipe.key]
         if not row then
             row = CreateFrame("Frame", nil, self.enchantingChild)
-            row:SetSize(590, 70)
+            row:SetSize(670, 82)
+            Background(row, COLORS.card)
+            Outline(row)
 
             row.icon = row:CreateTexture(nil, "ARTWORK")
-            row.icon:SetSize(38, 38)
-            row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -16)
+            row.icon:SetSize(44, 44)
+            row.icon:SetPoint("LEFT", row, "LEFT", 12, 0)
 
-            row.name = Label(row, "", "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 44, -4, 198)
+            row.name = Label(row, "", "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 68, -9, 250)
             row.name:SetHeight(25)
             if row.name.SetMaxLines then row.name:SetMaxLines(2) end
 
-            row.description = Label(row, "", "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 44, -31, 198)
+            row.description = Label(row, "", "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 68, -34, 250)
             row.description:SetHeight(25)
             if row.description.SetMaxLines then row.description:SetMaxLines(2) end
 
-            row.state = Label(row, "", "GameFontHighlightSmall", "TOPRIGHT", row, "TOPRIGHT", -8, -6, 90)
+            row.meta = Label(row, "", "GameFontNormalSmall", "TOPLEFT", row, "TOPLEFT", 68, -62, 250)
+            row.meta:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
 
-            row.offer = Button(row, "Hidden", 74, 22)
-            row.offer:SetPoint("TOPLEFT", row, "TOPLEFT", 260, -24)
-            row.price = EditBox(row, 125, 48)
+            row.state = Label(row, "", "GameFontNormalSmall", "TOPRIGHT", row, "TOPRIGHT", -16, -13, 112)
+            row.state:SetJustifyH("RIGHT")
+
+            row.offer = Button(row, "Hidden", 78, 24)
+            row.offer:SetPoint("TOPLEFT", row, "TOPLEFT", 340, -42)
+            row.price = EditBox(row, 112, 48)
             row.price:SetJustifyH("CENTER")
-            row.price:SetPoint("TOPLEFT", row, "TOPLEFT", 344, -23)
-            row.save = Button(row, "Save", 58, 22)
-            row.save:SetPoint("TOPLEFT", row, "TOPLEFT", 480, -24)
+            row.price:SetPoint("TOPLEFT", row, "TOPLEFT", 428, -41)
+            row.save = Button(row, "Save", 62, 24)
+            row.save:SetPoint("TOPLEFT", row, "TOPLEFT", 548, -41)
 
             local recipeKey = recipe.key
             row.offer:SetScript("OnClick", function()
@@ -934,32 +967,39 @@ function ns:RefreshEnchantingUI()
 
         row.name:SetText(recipe.name)
         row.description:SetText(recipe.description or "")
+        row.meta:SetText(
+            tostring(recipe.category or "Recipe") .. "  ·  Skill " .. tostring(recipe.skill or "?")
+        )
         SetSpellIcon(row.icon, recipe.spellID or recipe.recipeID)
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", self.enchantingChild, "TOPLEFT", 4, -((index - 1) * 72) - 4)
 
         if recipe.learned == true then
             local config = self:GetEnchantingOffer(recipe.key)
             row.state:SetText("KNOWN")
+            row.state:SetTextColor(COLORS.green[1], COLORS.green[2], COLORS.green[3])
             row.offer:Show()
             row.price:Show()
             row.save:Show()
             row.offer:SetText(config.enabled and "Offered" or "Hidden")
+            row.offer:SetActive(config.enabled == true, true)
             if not row.price:HasFocus() then
                 row.price:SetText(config.price or "")
             end
         elseif recipe.learned == false then
             row.state:SetText("MISSING")
+            row.state:SetTextColor(0.88, 0.70, 0.42)
             row.offer:Hide()
             row.price:Hide()
             row.save:Hide()
         else
             row.state:SetText("UNKNOWN")
+            row.state:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
             row.offer:Hide()
             row.price:Hide()
             row.save:Hide()
         end
 
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", self.enchantingChild, "TOPLEFT", 4, -4 - ((index - 1) * rowHeight))
         row:Show()
     end
 
@@ -969,7 +1009,7 @@ function ns:RefreshEnchantingUI()
         if not visibleKeys[key] then row:Hide() end
     end
 
-    self.enchantingChild:SetHeight(math.max(40, (#recipes * 72) + 8))
+    self.enchantingChild:SetHeight(math.max(48, (#recipes * rowHeight) + 8))
 end
 
 function ns:CreateProviderPage(parent)
