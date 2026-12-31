@@ -717,24 +717,29 @@ function ns:RefreshEnchantingUI()
         local row = self.enchantingRows[recipe.key]
         if not row then
             row = CreateFrame("Frame", nil, self.enchantingChild)
-            row:SetSize(590, 58)
+            row:SetSize(590, 70)
 
             row.icon = row:CreateTexture(nil, "ARTWORK")
             row.icon:SetSize(38, 38)
-            row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -10)
+            row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -16)
 
-            row.name = Label(row, "", "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 44, -5, 198)
-            row.description = Label(row, "", "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 44, -24, 198)
+            row.name = Label(row, "", "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 44, -4, 198)
+            row.name:SetHeight(25)
+            if row.name.SetMaxLines then row.name:SetMaxLines(2) end
+
+            row.description = Label(row, "", "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 44, -31, 198)
+            row.description:SetHeight(25)
             if row.description.SetMaxLines then row.description:SetMaxLines(2) end
+
             row.state = Label(row, "", "GameFontHighlightSmall", "TOPRIGHT", row, "TOPRIGHT", -8, -6, 90)
 
             row.offer = Button(row, "Hidden", 74, 22)
-            row.offer:SetPoint("TOPLEFT", row, "TOPLEFT", 260, -20)
+            row.offer:SetPoint("TOPLEFT", row, "TOPLEFT", 260, -24)
             row.price = EditBox(row, 125, 48)
             row.price:SetJustifyH("CENTER")
-            row.price:SetPoint("TOPLEFT", row, "TOPLEFT", 344, -19)
+            row.price:SetPoint("TOPLEFT", row, "TOPLEFT", 344, -23)
             row.save = Button(row, "Save", 58, 22)
-            row.save:SetPoint("TOPLEFT", row, "TOPLEFT", 480, -19)
+            row.save:SetPoint("TOPLEFT", row, "TOPLEFT", 480, -24)
 
             local recipeKey = recipe.key
             row.offer:SetScript("OnClick", function()
@@ -760,7 +765,7 @@ function ns:RefreshEnchantingUI()
         row.description:SetText(recipe.description or "")
         SetSpellIcon(row.icon, recipe.spellID or recipe.recipeID)
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", self.enchantingChild, "TOPLEFT", 4, -((index - 1) * 60) - 4)
+        row:SetPoint("TOPLEFT", self.enchantingChild, "TOPLEFT", 4, -((index - 1) * 72) - 4)
 
         if recipe.learned == true then
             local config = self:GetEnchantingOffer(recipe.key)
@@ -793,7 +798,7 @@ function ns:RefreshEnchantingUI()
         if not visibleKeys[key] then row:Hide() end
     end
 
-    self.enchantingChild:SetHeight(math.max(40, (#recipes * 60) + 8))
+    self.enchantingChild:SetHeight(math.max(40, (#recipes * 72) + 8))
 end
 
 function ns:CreateProviderPage(parent)
