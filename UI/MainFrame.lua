@@ -59,31 +59,58 @@ local function Button(parent, text, width, height)
     SetTextureColor(button.background, COLORS.panel)
 
     button.accent = button:CreateTexture(nil, "ARTWORK")
-    button.accent:SetWidth(3)
+    button.accent:SetWidth(4)
     button.accent:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
     button.accent:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
     SetTextureColor(button.accent, COLORS.gold)
     button.accent:Hide()
 
+    button.selectedMarker = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    button.selectedMarker:SetPoint("RIGHT", button, "RIGHT", -10, 0)
+    button.selectedMarker:SetText("●")
+    button.selectedMarker:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+    button.selectedMarker:Hide()
+
+    button.activeTop = button:CreateTexture(nil, "ARTWORK")
+    button.activeTop:SetHeight(1)
+    button.activeTop:SetPoint("TOPLEFT", button, "TOPLEFT", 4, 0)
+    button.activeTop:SetPoint("TOPRIGHT", button, "TOPRIGHT", 0, 0)
+    SetTextureColor(button.activeTop, COLORS.gold)
+    button.activeTop:Hide()
+
+    button.activeBottom = button:CreateTexture(nil, "ARTWORK")
+    button.activeBottom:SetHeight(1)
+    button.activeBottom:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 4, 0)
+    button.activeBottom:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
+    SetTextureColor(button.activeBottom, COLORS.gold)
+    button.activeBottom:Hide()
+
     button.label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    button.label:SetPoint("LEFT", button, "LEFT", 10, 0)
-    button.label:SetPoint("RIGHT", button, "RIGHT", -10, 0)
-    button.label:SetJustifyH("CENTER")
+    button.label:SetPoint("LEFT", button, "LEFT", 13, 0)
+    button.label:SetPoint("RIGHT", button, "RIGHT", -28, 0)
+    button.label:SetJustifyH("LEFT")
     button.label:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
 
     function button:SetText(value)
-        self.label:SetText(value or "")
+        self.baseText = value or ""
+        self.label:SetText(self.baseText)
     end
 
     function button:SetActive(active)
         self.active = active == true
         if self.active then
-            SetTextureColor(self.background, COLORS.active)
+            button.background:SetColorTexture(0.31, 0.235, 0.15, 1)
             self.accent:Show()
-            self.label:SetTextColor(0.98, 0.86, 0.65)
+            self.selectedMarker:Show()
+            self.activeTop:Show()
+            self.activeBottom:Show()
+            self.label:SetTextColor(1, 0.9, 0.72)
         else
             SetTextureColor(self.background, COLORS.panel)
             self.accent:Hide()
+            self.selectedMarker:Hide()
+            self.activeTop:Hide()
+            self.activeBottom:Hide()
             self.label:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
         end
     end
@@ -99,7 +126,13 @@ local function Button(parent, text, width, height)
         if not self.active then SetTextureColor(self.background, COLORS.active) end
     end)
     button:SetScript("OnMouseUp", function(self)
-        if not self.active and self:IsMouseOver() then SetTextureColor(self.background, COLORS.hover) end
+        if self.active then
+            self:SetActive(true)
+        elseif self:IsMouseOver() then
+            SetTextureColor(self.background, COLORS.hover)
+        else
+            SetTextureColor(self.background, COLORS.panel)
+        end
     end)
     return button
 end
@@ -916,19 +949,30 @@ function ns:CreateMainFrame()
     local moving = false
     frame:RegisterEvent("PLAYER_REGEN_DISABLED")
     frame:SetScript("OnEvent", function(self, event)
-        if event == "PLAYER_REGEN_DISABLED" then moving = false end
+        if event == "PLAYER_REGEN_DISABLED" and moving then
+            moving = false
+            if not (InCombatLockdown and InCombatLockdown()) then
+                frame:StopMovingOrSizing()
+            end
+        end
     end)
+
+    -- Use explicit mouse down/up handling rather than relying on drag-threshold
+    -- events from a child frame. This makes the whole header a predictable drag
+    -- handle and prevents the window from feeling stuck against the screen edge.
     header:EnableMouse(true)
-    header:RegisterForDrag("LeftButton")
-    header:SetScript("OnDragStart", function()
+    header:SetScript("OnMouseDown", function(_, mouseButton)
+        if mouseButton ~= "LeftButton" then return end
         if InCombatLockdown and InCombatLockdown() then return end
         moving = true
         frame:StartMoving()
     end)
-    header:SetScript("OnDragStop", function()
-        if not moving then return end
+    header:SetScript("OnMouseUp", function(_, mouseButton)
+        if mouseButton ~= "LeftButton" or not moving then return end
         moving = false
-        if not (InCombatLockdown and InCombatLockdown()) then frame:StopMovingOrSizing() end
+        if not (InCombatLockdown and InCombatLockdown()) then
+            frame:StopMovingOrSizing()
+        end
     end)
 
     local sidebar = CreateFrame("Frame", nil, frame)
