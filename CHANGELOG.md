@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.4-alpha
+- Changed All Orders to show only new Pending requests.
+- Accepted orders now disappear from All Orders immediately and appear in the Accepted view.
+- Removed the redundant Pending tab; the Orders workspace now has All Orders, Accepted and History.
+- Kept Completed, Declined and Cancelled orders in History.
+
 ## 0.7.3-alpha
 - Corrected All Orders to include only open requests (Pending and Accepted).
 - Restored History to include all closed orders: Completed, Declined and Cancelled.
