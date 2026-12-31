@@ -353,19 +353,21 @@ end
 -- seven days; "month" means the current calendar month in the WoW client locale.
 function ns:GetGoldReceivedPeriodStart(period, now)
     if period == nil or period == "all" then return nil end
-    now = tonumber(now) or (type(time) == "function" and time()) or 0
-    local parts = type(date) == "function" and date("*t", now) or nil
+    local clock = type(time) == "function" and time or (os and os.time)
+    local dateParts = type(date) == "function" and date or (os and os.date)
+    now = tonumber(now) or (type(clock) == "function" and clock()) or 0
+    local parts = type(dateParts) == "function" and dateParts("*t", now) or nil
     if type(parts) ~= "table" then return nil end
 
     if period == "today" then
-        return time({
+        return clock({
             year = parts.year, month = parts.month, day = parts.day,
             hour = 0, min = 0, sec = 0,
         })
     elseif period == "week" then
         return now - (7 * 24 * 60 * 60)
     elseif period == "month" then
-        return time({
+        return clock({
             year = parts.year, month = parts.month, day = 1,
             hour = 0, min = 0, sec = 0,
         })
@@ -376,7 +378,8 @@ end
 function ns:GetGoldReceivedStats(period, now)
     local total, recordedOrders = 0, 0
     local startAt = self:GetGoldReceivedPeriodStart(period or "all", now)
-    local currentTime = tonumber(now) or (type(time) == "function" and time()) or 0
+    local clock = type(time) == "function" and time or (os and os.time)
+    local currentTime = tonumber(now) or (type(clock) == "function" and clock()) or 0
 
     for _, order in ipairs(self:GetOrders()) do
         local providerSide = order.remote ~= true or order.role == "provider"
