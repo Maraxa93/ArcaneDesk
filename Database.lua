@@ -349,13 +349,43 @@ function ns:SetOrderGoldReceived(orderID, goldValue)
     return false, "Order was not found."
 end
 
-function ns:GetTotalGoldReceived()
+-- Returns the start of a reporting period. "week" means the rolling last
+-- seven days; "month" means the current calendar month in the WoW client locale.
+function ns:GetGoldReceivedPeriodStart(period, now)
+    if period == nil or period == "all" then return nil end
+    now = tonumber(now) or (type(time) == "function" and time()) or 0
+    local parts = type(date) == "function" and date("*t", now) or nil
+    if type(parts) ~= "table" then return nil end
+
+    if period == "today" then
+        return time({
+            year = parts.year, month = parts.month, day = parts.day,
+            hour = 0, min = 0, sec = 0,
+        })
+    elseif period == "week" then
+        return now - (7 * 24 * 60 * 60)
+    elseif period == "month" then
+        return time({
+            year = parts.year, month = parts.month, day = 1,
+            hour = 0, min = 0, sec = 0,
+        })
+    end
+    return nil
+end
+
+function ns:GetGoldReceivedStats(period, now)
     local total, recordedOrders = 0, 0
+    local startAt = self:GetGoldReceivedPeriodStart(period or "all", now)
+    local currentTime = tonumber(now) or (type(time) == "function" and time()) or 0
+
     for _, order in ipairs(self:GetOrders()) do
         local providerSide = order.remote ~= true or order.role == "provider"
         local amount = tonumber(order.goldReceivedHundredths)
+        local receivedAt = tonumber(order.goldReceivedUpdatedAt)
+            or tonumber(order.updatedAt) or tonumber(order.createdAt)
         if providerSide and order.status == "completed"
-            and amount and amount >= 0 then
+            and amount and amount >= 0
+            and (not startAt or (receivedAt and receivedAt >= startAt and receivedAt <= currentTime)) then
             total = total + math.floor(amount)
             recordedOrders = recordedOrders + 1
         end
@@ -363,25 +393,8 @@ function ns:GetTotalGoldReceived()
     return total, recordedOrders
 end
 
-function ns:ClearOrderHistory()
-    local orders = self:GetOrders()
-    local removed, removedGold = 0, 0
-    for index = #orders, 1, -1 do
-        local order = orders[index]
-        local status = type(order) == "table" and order.status or nil
-        if status == "completed" or status == "declined" or status == "cancelled" then
-            local providerSide = order.remote ~= true or order.role == "provider"
-            local amount = tonumber(order.goldReceivedHundredths)
-            if providerSide and amount and amount >= 0 then
-                removedGold = removedGold + math.floor(amount)
-            end
-            table.remove(orders, index)
-            removed = removed + 1
-        end
-    end
-
-    if self.RefreshUI then self:RefreshUI() end
-    return removed, removedGold
+function ns:GetTotalGoldReceived()
+    return self:GetGoldReceivedStats("all")
 end
 
 function ns:GetProfessionServiceConfig(professionKey)
