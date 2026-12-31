@@ -2,6 +2,7 @@
 
 ## 0.6.0-alpha
 - Replaced the top tab strip with a persistent left-hand navigation sidebar.
+- Added live provider availability to the application header.
 - Added a new Overview dashboard with provider, service, catalogue and Enchanting metrics.
 - Added quick actions from the dashboard to the main management pages.
 - Introduced a dark charcoal theme with restrained gold accents and custom flat buttons.
