@@ -300,6 +300,69 @@ local function Button(parent, text, width, height)
     return button
 end
 
+local function SecureMakeButton(parent)
+    local button = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
+    button:SetSize(78, 24)
+    button:RegisterForClicks("LeftButtonUp")
+    button:SetAttribute("useOnKeyDown", false)
+
+    button.background = button:CreateTexture(nil, "BACKGROUND")
+    button.background:SetAllPoints(button)
+    button.background:SetColorTexture(0.18, 0.19, 0.22, 1)
+    Outline(button, { 0.30, 0.32, 0.37, 1 })
+
+    button.label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    button.label:SetPoint("CENTER", button, "CENTER", 0, 0)
+    button.label:SetText("Locked")
+    button.label:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+
+    function button:SetMakeSpell(spellID, available, actionName)
+        self.pendingSpellID = tonumber(spellID)
+        self.pendingAvailable = available == true and self.pendingSpellID ~= nil
+        self.actionName = tostring(actionName or "spell")
+
+        -- Secure attributes are protected during combat. Keep the requested
+        -- state and apply it after PLAYER_REGEN_ENABLED instead.
+        if InCombatLockdown and InCombatLockdown() then return end
+
+        if self.pendingAvailable then
+            self:SetAttribute("type", "spell")
+            self:SetAttribute("spell", tostring(self.pendingSpellID))
+            self.label:SetText("Make")
+            self.label:SetTextColor(1, 0.88, 0.62)
+            self.background:SetColorTexture(0.25, 0.19, 0.12, 1)
+        else
+            self:SetAttribute("type", nil)
+            self:SetAttribute("spell", nil)
+            self.label:SetText("Locked")
+            self.label:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+            self.background:SetColorTexture(0.18, 0.19, 0.22, 1)
+        end
+    end
+
+    function button:ApplyPendingMakeSpell()
+        self:SetMakeSpell(self.pendingSpellID, self.pendingAvailable, self.actionName)
+    end
+
+    button:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if self.pendingAvailable then
+            GameTooltip:SetText("Make / cast")
+            GameTooltip:AddLine("Click to cast " .. tostring(self.actionName) .. ".", 1, 1, 1, true)
+        else
+            GameTooltip:SetText("Spell not learned")
+            GameTooltip:AddLine("Learn this spell and rescan your Spellbook to enable Make.", 0.7, 0.7, 0.7, true)
+        end
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+
+    return button
+end
+
 local function CreatePanel(parent, width, height, x, y, color)
     local panel = CreateFrame("Frame", nil, parent)
     panel:SetSize(width, height)
@@ -723,6 +786,9 @@ function ns:CreateCatalogPage(parent)
             local save = Button(row, "Save", 62, 24)
             save:SetPoint("TOPLEFT", row, "TOPLEFT", 470, -21)
 
+            local make = SecureMakeButton(row)
+            make:SetPoint("TOPLEFT", row, "TOPLEFT", 572, -21)
+
             local itemKey = item.key
             offer:SetScript("OnClick", function()
                 local group = ns:GetProfile().catalog[categoryID]
@@ -743,7 +809,7 @@ function ns:CreateCatalogPage(parent)
             self.catalogRows[categoryID][itemKey] = {
                 row = row, icon = icon, iconSpellID = item.iconSpellID,
                 name = name, detail = detail, detected = detected,
-                offer = offer, price = price,
+                offer = offer, price = price, make = make,
             }
         end
     end
@@ -753,6 +819,10 @@ function ns:CreateCatalogPage(parent)
 end
 
 function ns:ShowCatalogCategory(categoryID)
+    if InCombatLockdown and InCombatLockdown() then
+        print("|cffffaa55Mage Services:|r Item Catalog navigation is locked during combat; Make buttons remain usable.")
+        return
+    end
     self.currentCatalogCategory = categoryID
 
     local definitions = self.Catalogs and self.Catalogs[categoryID] or {}
@@ -787,6 +857,12 @@ function ns:RefreshCatalogUI()
             local config = settings[key]
             if config then
                 SetSpellIcon(widgets.icon, widgets.iconSpellID)
+                local available = scan and scan.knownCatalog
+                    and scan.knownCatalog[category] and scan.knownCatalog[category][key] == true
+                local castSpellID = scan and scan.catalogSpellIDs
+                    and scan.catalogSpellIDs[category] and scan.catalogSpellIDs[category][key]
+                if available and not castSpellID then castSpellID = widgets.iconSpellID end
+                widgets.make:SetMakeSpell(castSpellID, available, widgets.name:GetText())
                 widgets.offer:SetText(config.enabled and "Offered" or "Hidden")
                 widgets.offer:SetActive(config.enabled == true, true)
                 if not widgets.price:HasFocus() then
@@ -2035,6 +2111,10 @@ function ns:RefreshProfessionServicesUI()
 end
 
 function ns:RefreshUI()
+    if InCombatLockdown and InCombatLockdown() then
+        self.pendingMainUIRefresh = true
+        return
+    end
     local profile = self:GetProfile()
 
     local enchantingProfession
@@ -2167,6 +2247,10 @@ function ns:RefreshUI()
 end
 
 function ns:ShowTab(tabName)
+    if InCombatLockdown and InCombatLockdown() then
+        print("|cffffaa55Mage Services:|r Workspace navigation is locked during combat; Make buttons remain usable.")
+        return
+    end
     self.currentTab = tabName
     for name, page in pairs(self.pages or {}) do
         if name == tabName then page:Show() else page:Hide() end
@@ -2276,7 +2360,13 @@ function ns:CreateMainFrame()
 
     local close = CreateFrame("Button", nil, header, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", header, "TOPRIGHT", -5, -5)
-    close:SetScript("OnClick", function() frame:Hide() end)
+    close:SetScript("OnClick", function()
+        if InCombatLockdown and InCombatLockdown() then
+            print("|cffffaa55Mage Services:|r Close the workspace after combat.")
+            return
+        end
+        frame:Hide()
+    end)
 
     local moving = false
     local function SaveFramePosition()
@@ -2303,12 +2393,27 @@ function ns:CreateMainFrame()
     end
 
     frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+    frame:RegisterEvent("PLAYER_REGEN_ENABLED")
     frame:SetScript("OnEvent", function(self, event)
         if event == "PLAYER_REGEN_DISABLED" and moving then
             moving = false
             if not (InCombatLockdown and InCombatLockdown()) then
                 frame:StopMovingOrSizing()
                 SaveFramePosition()
+            end
+        elseif event == "PLAYER_REGEN_ENABLED" then
+            for _, rows in pairs(ns.catalogRows or {}) do
+                for _, widgets in pairs(rows) do
+                    if widgets.make and widgets.make.ApplyPendingMakeSpell then
+                        widgets.make:ApplyPendingMakeSpell()
+                    end
+                end
+            end
+            if ns.pendingMainUIRefresh then
+                ns.pendingMainUIRefresh = nil
+                if ns.mainFrame and ns.mainFrame:IsShown() then
+                    ns:RefreshUI()
+                end
             end
         end
     end)
@@ -2413,6 +2518,10 @@ SlashCmdList.MAGESERVICES = function(message)
         end
         return
     elseif command == "reset" then
+        if InCombatLockdown and InCombatLockdown() then
+            print("|cffffaa55Mage Services:|r Window position can only be reset outside combat.")
+            return
+        end
         local profile = ns:GetProfile()
         profile.settings = profile.settings or {}
         profile.settings.mainFramePosition = nil
@@ -2432,6 +2541,10 @@ SlashCmdList.MAGESERVICES = function(message)
         return
     end
 
+    if InCombatLockdown and InCombatLockdown() then
+        print("|cffffaa55Mage Services:|r Open/close the workspace outside combat. Keep it open before combat to use Make.")
+        return
+    end
     if not ns.mainFrame then ns:CreateMainFrame() end
     if ns.mainFrame:IsShown() then
         ns.mainFrame:Hide()
