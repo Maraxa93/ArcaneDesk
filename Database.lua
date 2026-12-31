@@ -13,8 +13,6 @@ function ns:InitializeDatabase()
     MageServicesDB = type(MageServicesDB) == "table" and MageServicesDB or {}
 
     local profile = EnsureTable(MageServicesDB, "profile")
-
-    -- Migrate the first scaffold's provider flag, if this profile already exists.
     local oldProviderEnabled = profile.enabled == true
 
     local provider = EnsureTable(profile, "provider")
@@ -28,18 +26,18 @@ function ns:InitializeDatabase()
         provider.note = ""
     end
 
-    -- Convert the original boolean service flags into structured settings.
+    -- Service IDs are stable keys shared by the UI and each service module.
     local oldServices = EnsureTable(profile, "services")
     local services = {}
-    for id in pairs(self.Services or {}) do
-        local oldValue = oldServices[id]
+    for _, serviceId in ipairs(self.ServiceOrder or {}) do
+        local oldValue = oldServices[serviceId]
         if type(oldValue) == "table" then
-            services[id] = {
+            services[serviceId] = {
                 enabled = oldValue.enabled == true,
                 price = type(oldValue.price) == "string" and oldValue.price or "",
             }
         else
-            services[id] = {
+            services[serviceId] = {
                 enabled = oldValue == true,
                 price = "",
             }
@@ -47,58 +45,50 @@ function ns:InitializeDatabase()
     end
     profile.services = services
 
-    local settings = EnsureTable(profile, "settings")
-    if type(settings.showWelcome) ~= "boolean" then
-        settings.showWelcome = true
-    end
+    EnsureTable(profile, "settings")
 end
 
 function ns:GetProfile()
-    if not MageServicesDB or not MageServicesDB.profile then
+    if type(MageServicesDB) ~= "table" or type(MageServicesDB.profile) ~= "table" then
         self:InitializeDatabase()
     end
     return MageServicesDB.profile
 end
 
 function ns:SetProviderEnabled(enabled)
-    local profile = self:GetProfile()
-    profile.provider.enabled = enabled == true
+    self:GetProfile().provider.enabled = enabled == true
     self:RefreshUI()
 end
 
 function ns:SetProviderDisplayName(displayName)
-    local profile = self:GetProfile()
-    if type(displayName) ~= "string" then
-        displayName = ""
-    end
-    profile.provider.displayName = displayName:match("^%s*(.-)%s*$") or ""
+    if type(displayName) ~= "string" then displayName = "" end
+    self:GetProfile().provider.displayName = displayName:match("^%s*(.-)%s*$") or ""
+    self:RefreshUI()
+end
+
+function ns:SetProviderNote(note)
+    if type(note) ~= "string" then note = "" end
+    self:GetProfile().provider.note = note:match("^%s*(.-)%s*$") or ""
     self:RefreshUI()
 end
 
 function ns:SetServiceEnabled(serviceId, enabled)
-    local profile = self:GetProfile()
-    if not profile.services[serviceId] then
-        return
-    end
-    profile.services[serviceId].enabled = enabled == true
+    local config = self:GetProfile().services[serviceId]
+    if not config then return end
+    config.enabled = enabled == true
     self:RefreshUI()
 end
 
 function ns:SetServicePrice(serviceId, price)
-    local profile = self:GetProfile()
-    if not profile.services[serviceId] then
-        return
-    end
-    if type(price) ~= "string" then
-        price = ""
-    end
-    profile.services[serviceId].price = price:match("^%s*(.-)%s*$") or ""
+    local config = self:GetProfile().services[serviceId]
+    if not config then return end
+    if type(price) ~= "string" then price = "" end
+    config.price = price:match("^%s*(.-)%s*$") or ""
     self:RefreshUI()
 end
 
 function ns:Initialize()
     self:InitializeDatabase()
-
     if self.CreateMainFrame then
         self:CreateMainFrame()
     end
