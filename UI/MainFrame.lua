@@ -1568,6 +1568,9 @@ function ns:RefreshProviderDiscoveryUI()
             row.status = Label(row, "", "GameFontNormalSmall",
                 "TOPRIGHT", row, "TOPRIGHT", -14, -13, 110)
             row.status:SetJustifyH("RIGHT")
+
+            row.requestButton = Button(row, "Request", 82, 23)
+            row.requestButton:SetPoint("TOPRIGHT", row, "TOPRIGHT", -14, -39)
             self.discoveryRows[key] = row
         end
 
@@ -1582,10 +1585,18 @@ function ns:RefreshProviderDiscoveryUI()
         row.offers:SetText("OFFERS  ·  "
             .. (provider.offers ~= "" and tostring(provider.offers) or "No active offers listed"))
 
-        local status = provider.status == "busy" and "BUSY" or "AVAILABLE"
-        local color = provider.status == "busy" and { 0.9, 0.68, 0.34 } or COLORS.green
+        local status = provider.status == "busy" and "BUSY"
+            or provider.status == "offline" and "OFFLINE" or "AVAILABLE"
+        local color = provider.status == "busy" and { 0.9, 0.68, 0.34 }
+            or provider.status == "offline" and COLORS.muted or COLORS.green
         row.status:SetText(status)
         row.status:SetTextColor(color[1], color[2], color[3])
+        row.requestButton:SetScript("OnClick", function()
+            if ns.PrepareOnlineOrder then
+                ns:PrepareOnlineOrder(provider.player or key)
+            end
+        end)
+        row.requestButton:SetShown(provider.status ~= "offline")
 
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", self.discoveryChild, "TOPLEFT", 4, -4 - ((index - 1) * rowHeight))
@@ -1596,6 +1607,24 @@ function ns:RefreshProviderDiscoveryUI()
         if not visible[key] then row:Hide() end
     end
     self.discoveryChild:SetHeight(math.max(48, (#providers * rowHeight) + 8))
+end
+
+function ns:PrepareOnlineOrder(providerName)
+    if not self.orderFormWidgets then
+        return false
+    end
+    local fields = self.orderFormWidgets
+    fields.buyer:SetText(tostring(providerName or ""))
+    fields.service:SetText("")
+    fields.request:SetText("")
+    fields.price:SetText("")
+    if self.ordersFormStatus then
+        self.ordersFormStatus:SetText("Online request for " .. tostring(providerName) .. ". Enter the service and details, then choose Send Online.")
+        self.ordersFormStatus:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+    end
+    self:ShowTab("orders")
+    fields.service:SetFocus()
+    return true
 end
 
 function ns:CreateOrdersPage(parent)
@@ -1613,11 +1642,11 @@ function ns:CreateOrdersPage(parent)
     formAccent:SetPoint("TOPRIGHT", form, "TOPRIGHT", -1, -1)
     SetTextureColor(formAccent, COLORS.gold)
 
-    Label(form, "NEW LOCAL ORDER", "GameFontNormalSmall",
+    Label(form, "NEW ORDER REQUEST", "GameFontNormalSmall",
         "TOPLEFT", form, "TOPLEFT", 12, -16, 200)
         :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
 
-    Label(form, "CUSTOMER", "GameFontNormalSmall",
+    Label(form, "PROVIDER / CUSTOMER", "GameFontNormalSmall",
         "TOPLEFT", form, "TOPLEFT", 12, -43, 145)
         :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
     local buyer = EditBox(form, 152, 48)
@@ -1641,16 +1670,22 @@ function ns:CreateOrdersPage(parent)
     Label(form, "REQUEST DETAILS", "GameFontNormalSmall",
         "TOPLEFT", form, "TOPLEFT", 12, -104, 250)
         :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
-    local request = EditBox(form, 500, 120)
+    local request = EditBox(form, 470, 120)
     request:SetPoint("TOPLEFT", form, "TOPLEFT", 12, -128)
     request:SetText("")
 
-    local addOrder = Button(form, "Add order", 132, 27)
-    addOrder:SetPoint("TOPLEFT", form, "TOPLEFT", 536, -128)
+    local addOrder = Button(form, "Add Local", 88, 27)
+    addOrder:SetPoint("TOPLEFT", form, "TOPLEFT", 492, -128)
+    local sendOnline = Button(form, "Send Online", 98, 27)
+    sendOnline:SetPoint("TOPLEFT", form, "TOPLEFT", 586, -128)
 
     self.ordersFormStatus = Label(form,
-        "LOCAL TEST DATA ONLY  ·  Online requests will be enabled after cross-client testing.",
+        "Send an online request to a discovered provider, or add a local test order.",
         "GameFontHighlightSmall", "BOTTOMLEFT", form, "BOTTOMLEFT", 12, 8, 650)
+
+    self.orderFormWidgets = {
+        buyer = buyer, service = service, price = price, request = request,
+    }
 
     addOrder:SetScript("OnClick", function()
         local ok, result = ns:CreateLocalOrder(
@@ -1667,6 +1702,26 @@ function ns:CreateOrdersPage(parent)
             price:ClearFocus()
             self.ordersFormStatus:SetText("Local order added to the inbox.")
             self.ordersFormStatus:SetTextColor(COLORS.green[1], COLORS.green[2], COLORS.green[3])
+        else
+            self.ordersFormStatus:SetText(tostring(result))
+            self.ordersFormStatus:SetTextColor(COLORS.red[1], COLORS.red[2], COLORS.red[3])
+        end
+    end)
+
+    sendOnline:SetScript("OnClick", function()
+        local ok, result = ns:SendOnlineOrder(
+            buyer:GetText(), service:GetText(), request:GetText(), price:GetText()
+        )
+        if ok then
+            self.ordersFormStatus:SetText("Online request sent to " .. tostring(buyer:GetText()) .. ".")
+            self.ordersFormStatus:SetTextColor(COLORS.green[1], COLORS.green[2], COLORS.green[3])
+            service:SetText("")
+            request:SetText("")
+            price:SetText("")
+            buyer:ClearFocus()
+            service:ClearFocus()
+            request:ClearFocus()
+            price:ClearFocus()
         else
             self.ordersFormStatus:SetText(tostring(result))
             self.ordersFormStatus:SetTextColor(COLORS.red[1], COLORS.red[2], COLORS.red[3])
@@ -2012,7 +2067,7 @@ function ns:RefreshOrdersUI()
             or "NO NEW REQUESTS")
         self.ordersEmptyDetail:SetText(filter == "active" and "Orders you accept will be listed here until they are completed or cancelled."
             or filter == "history" and "Completed, declined and cancelled orders are kept here."
-            or "New customer requests waiting for your response will appear here. Accept a request to move it into Accepted.")
+            or "New online or local requests waiting for your response will appear here. Accept a request to move it into Accepted.")
         self.ordersEmptyPanel:Show()
         self.ordersChild:SetHeight(184)
     else
@@ -2049,10 +2104,23 @@ function ns:RefreshOrdersUI()
             self.orderRows[tostring(order.id)] = row
         end
 
-        row.buyer:SetText(tostring(order.buyer or "Unknown customer"))
-        row.detail:SetText(tostring(order.service or "Service") .. "  ·  "
+        if order.remote == true and order.role == "buyer" then
+            row.buyer:SetText("TO  " .. tostring(order.peer or "Unknown provider"))
+        elseif order.remote == true and order.role == "provider" then
+            row.buyer:SetText("FROM  " .. tostring(order.buyer or order.peer or "Unknown customer"))
+        else
+            row.buyer:SetText(tostring(order.buyer or "Unknown customer"))
+        end
+        local orderSource = order.remote == true and "ONLINE" or "LOCAL"
+        row.detail:SetText(tostring(order.service or "Service") .. "  ·  " .. orderSource .. "  ·  "
             .. tostring(order.createdAt and date and date("%d %b %H:%M", order.createdAt) or "Local order"))
-        row.request:SetText(tostring(order.request or ""))
+        local requestText = tostring(order.request or "")
+        if order.remote == true and order.role == "buyer" then
+            local delivery = order.delivery == "received" and " · RECEIVED BY PROVIDER"
+                or order.delivery == "unconfirmed" and " · DELIVERY UNCONFIRMED" or " · SENDING"
+            requestText = requestText .. delivery
+        end
+        row.request:SetText(requestText)
         local priceText = tostring(order.price or "")
         row.price:SetText(priceText ~= "" and priceText or "On request")
 
@@ -2078,7 +2146,15 @@ function ns:RefreshOrdersUI()
         local currentOrderID = order.id
         row.primary:Hide()
         row.secondary:Hide()
-        if status == "pending" then
+        if order.remote == true and order.role == "buyer" then
+            if status == "pending" or status == "accepted" then
+                row.primary:SetText("Cancel")
+                row.primary:SetScript("OnClick", function()
+                    ns:SetOrderStatus(currentOrderID, "cancelled")
+                end)
+                row.primary:Show()
+            end
+        elseif status == "pending" then
             row.primary:SetText("Accept")
             row.primary:SetScript("OnClick", function()
                 ns:SetOrderStatus(currentOrderID, "accepted")
