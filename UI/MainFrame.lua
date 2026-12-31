@@ -510,6 +510,7 @@ function ns:CreateServicesPage(parent)
             end)
 
             self.serviceRows[id] = {
+                row = row, description = description,
                 status = status, statusDot = statusDot,
                 toggle = toggle, price = price, icon = icon,
             }
@@ -1904,9 +1905,30 @@ end
 function ns:RefreshUI()
     local profile = self:GetProfile()
 
+    local enchantingProfession
+    for _, profession in ipairs((self.ProfessionScan and self.ProfessionScan.professions) or {}) do
+        if string.lower(tostring(profession.name or "")):find("enchant", 1, true)
+            or tonumber(profession.professionID) == 333 then
+            enchantingProfession = profession
+            break
+        end
+    end
+
     for id, widgets in pairs(self.serviceRows or {}) do
         local config = profile.services[id]
         if config then
+            if id == "enchanting" and self.ProfessionScan and self.ProfessionScan.available then
+                if widgets.row then widgets.row:SetShown(enchantingProfession ~= nil) end
+                if enchantingProfession and widgets.description then
+                    if enchantingProfession.skillLoaded then
+                        widgets.description:SetText("Skill " .. tostring(enchantingProfession.skillLevel)
+                            .. " / " .. tostring(enchantingProfession.maxSkillLevel)
+                            .. " · Recipe management in the Enchanting tab.")
+                    else
+                        widgets.description:SetText("Profession detected · open Enchanting to load skill data.")
+                    end
+                end
+            end
             local enabled = config.enabled == true
             widgets.status:SetText(enabled and "AVAILABLE" or "OFFLINE")
             local color = enabled and COLORS.green or COLORS.muted
