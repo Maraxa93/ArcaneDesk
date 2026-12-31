@@ -2,6 +2,10 @@ local addonName, ns = ...
 ns = ns or _G.MageServices or {}
 _G.MageServices = ns
 
--- Reserved protocol metadata. Addon-message transport is not implemented yet;
--- validate the Forever client API and channel restrictions before enabling it.
-ns.Protocol = { prefix = "MAGESVC", version = 1 }
+-- Protocol metadata only. Cross-player messages are intentionally disabled
+-- until the current Forever build's addon-message API and channel policy are tested.
+ns.Protocol = {
+    prefix = "MAGESVC",
+    version = 1,
+    enabled = false,
+}
