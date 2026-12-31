@@ -1,6 +1,6 @@
 local addonName, ns = ...
-ns = ns or _G.MageServices or {}
-_G.MageServices = ns
+ns = ns or _G.ArcaneDesk or {}
+_G.ArcaneDesk = ns
 
 local MAIN_WIDTH = 1120
 local MAIN_HEIGHT = 760
@@ -2405,7 +2405,7 @@ function ns:CreateSettingsPage(parent)
     Label(page, "ArcaneDesk " .. (self.VERSION or "0.5.0-alpha"), "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -58)
     Label(page, "Target interface: 16001 (WoW Forever 1.60.1)", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -84)
     Label(page, "Commands", "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -135)
-    Label(page, "/msvc  - open or close ArcaneDesk\n/mageservices  - alternative command", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -160, 610)
+    Label(page, "/ad  - open or close ArcaneDesk\n/ad  - alternative command", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -160, 610)
     AddSectionDivider(page, -220)
     Label(page, "Prices are text labels only. The addon does not collect gold, initiate trades, create portals or perform protected actions.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -244, 610)
     return page
@@ -3338,7 +3338,7 @@ end
 function ns:CreateMainFrame()
     if self.mainFrame then return end
 
-    local frame = CreateFrame("Frame", "MageServicesMainFrame", UIParent)
+    local frame = CreateFrame("Frame", "ArcaneDeskMainFrame", UIParent)
 
     local settings = self:GetProfile().settings or {}
     local uiWidth = UIParent:GetWidth() or MAIN_WIDTH
@@ -3440,7 +3440,7 @@ function ns:CreateMainFrame()
     logo:SetPoint("LEFT", header, "LEFT", 18, 0)
     local logoTexture = logo:CreateTexture(nil, "ARTWORK")
     logoTexture:SetAllPoints(logo)
-    logoTexture:SetTexture("Interface\\AddOns\\MageServices\\assets\\Mage-Services-Icon")
+    logoTexture:SetTexture("Interface\\AddOns\\ArcaneDesk\\assets\\Mage-Services-Icon")
 
     local title = Label(header, "ARCANEDESK", "GameFontNormalLarge", "TOPLEFT", header, "TOPLEFT", 68, -15, 300)
     title:SetTextColor(0.96, 0.88, 0.73)
@@ -3725,7 +3725,7 @@ end
 function ns:EnsureOrderNotificationFrame()
     if self.orderNotificationFrame then return self.orderNotificationFrame end
 
-    local frame = CreateFrame("Frame", "MageServicesOrderNotificationFrame", UIParent)
+    local frame = CreateFrame("Frame", "ArcaneDeskOrderNotificationFrame", UIParent)
     frame:SetSize(440, 204)
     frame:SetPoint("TOP", UIParent, "TOP", 0, -132)
     frame:SetFrameStrata("DIALOG")
@@ -3947,7 +3947,7 @@ function ns:ShowGoldReceiptDialog(orderID)
 
     local frame = self.goldReceiptDialog
     if not frame then
-        frame = CreateFrame("Frame", "MageServicesGoldReceiptDialog", UIParent)
+        frame = CreateFrame("Frame", "ArcaneDeskGoldReceiptDialog", UIParent)
         frame:SetSize(430, 232)
         frame:SetPoint("CENTER", UIParent, "CENTER", 0, 35)
         frame:SetFrameStrata("DIALOG")
@@ -4020,8 +4020,8 @@ function ns:ShowGoldReceiptDialog(orderID)
 end
 
 
-SLASH_MAGESERVICES1 = "/mageservices"
-SLASH_MAGESERVICES2 = "/msvc"
+SLASH_MAGESERVICES1 = "/ad"
+SLASH_MAGESERVICES2 = "/ad"
 SlashCmdList.MAGESERVICES = function(message)
     local command, argument = (message or ""):match("^(%S+)%s*(.-)$")
     command = string.lower(command or "")
@@ -4064,10 +4064,10 @@ SlashCmdList.MAGESERVICES = function(message)
         return
     elseif command == "help" then
         print("|cffd9b46aArcaneDesk commands:|r")
-        print("/msvc - open or close ArcaneDesk")
-        print("/msvc reset - center the window and clear its saved position")
-        print("/msvc test CharacterName - test direct addon communication")
-        print("/msvc channeltest - test custom-channel addon communication")
+        print("/ad - open or close ArcaneDesk")
+        print("/ad reset - center the window and clear its saved position")
+        print("/ad test CharacterName - test direct addon communication")
+        print("/ad channeltest - test custom-channel addon communication")
         return
     end
 
