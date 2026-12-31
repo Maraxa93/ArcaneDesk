@@ -363,8 +363,8 @@ function ns:ScanEnchantingRecipes()
             end
 
             local apiName = tostring(recipeInfo.name or "")
-            if apiName ~= "" then
-                knownByName[RecipeNameKey(apiName)] = learned == false and false or true
+            if apiName ~= "" and type(learned) == "boolean" then
+                knownByName[RecipeNameKey(apiName)] = learned
             end
 
             -- Preserve offers saved by the earlier API recipeID key.
