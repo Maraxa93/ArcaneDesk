@@ -87,13 +87,17 @@ function ns:OpenEnchantingProfession()
     self.EnchantingSkillLineID = skillLineID
     self.EnchantingProfessionID = professionID
 
-    local ok, opened = pcall(api.OpenTradeSkill, skillLineID)
-    if not ok or opened == false then
+    -- OpenTradeSkill is restricted and requires a hardware event. This function
+    -- is called directly from the addon's Open Enchanting button OnClick handler.
+    -- Do not wrap it in pcall: that breaks the hardware-event execution path.
+    local opened = api.OpenTradeSkill(skillLineID)
+
+    if not opened then
         self.EnchantingScan = {
             available = true,
             professionFound = true,
             recipes = {},
-            message = "Found Enchanting, but Forever could not open its profession window.",
+            message = "Forever rejected OpenTradeSkill for skill line " .. tostring(skillLineID) .. ". Open Enchanting manually from your profession list, then press Rescan.",
         }
         if self.RefreshUI then self:RefreshUI() end
         return false
@@ -106,7 +110,8 @@ function ns:OpenEnchantingProfession()
         message = "Opening Enchanting and loading the full recipe list...",
     }
 
-    -- Show both learned and unlearned recipes in the profession window.
+    -- Apply recipe visibility after the profession window opens; these are
+    -- ordinary configuration calls and may be safely guarded.
     if type(api.SetShowLearned) == "function" then
         pcall(api.SetShowLearned, true)
     end
@@ -116,8 +121,6 @@ function ns:OpenEnchantingProfession()
 
     if self.RefreshUI then self:RefreshUI() end
 
-    -- Opening a profession is asynchronous in the Forever UI. The events
-    -- below normally trigger the first scan; this delayed pass is a fallback.
     if C_Timer and C_Timer.After then
         C_Timer.After(1.0, function()
             if ns.ScanEnchantingRecipes then
