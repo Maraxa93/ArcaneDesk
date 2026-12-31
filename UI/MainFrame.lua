@@ -1497,7 +1497,7 @@ function ns:CreateProviderPage(parent)
     Label(editor, "Your profile is shared when a group, guild or direct scan reaches this character.",
         "GameFontHighlightSmall", "BOTTOMLEFT", editor, "BOTTOMLEFT", 16, 18, 290)
 
-    local preview = CreatePanel(page, 350, 420, 354, -66, COLORS.panel)
+    local preview = CreatePanel(page, 350, 500, 354, -66, COLORS.panel)
     local previewAccent = preview:CreateTexture(nil, "ARTWORK")
     previewAccent:SetHeight(2)
     previewAccent:SetPoint("TOPLEFT", preview, "TOPLEFT", 1, -1)
@@ -1549,12 +1549,42 @@ function ns:CreateProviderPage(parent)
     end
 
     local previewProfessions = Label(preview, "No additional profession services enabled.",
-        "GameFontHighlightSmall", "TOPLEFT", preview, "TOPLEFT", 16, -376, 318)
-    if previewProfessions.SetMaxLines then previewProfessions:SetMaxLines(2) end
+        "GameFontHighlightSmall", "BOTTOMLEFT", preview, "BOTTOMLEFT", 16, 104, 318)
+    previewProfessions:SetHeight(36)
+    if previewProfessions.SetMaxLines then previewProfessions:SetMaxLines(3) end
+
+    local previewFooterDivider = preview:CreateTexture(nil, "ARTWORK")
+    previewFooterDivider:SetColorTexture(0.45, 0.45, 0.45, 0.35)
+    previewFooterDivider:SetHeight(1)
+    previewFooterDivider:SetPoint("BOTTOMLEFT", preview, "BOTTOMLEFT", 8, 82)
+    previewFooterDivider:SetPoint("BOTTOMRIGHT", preview, "BOTTOMRIGHT", -8, 82)
 
     local previewFooter = Label(preview, "DISCOVERY · SHARED WHEN YOU ARE AVAILABLE OR BUSY",
         "GameFontNormalSmall", "BOTTOMLEFT", preview, "BOTTOMLEFT", 16, 18, 315)
+    previewFooter:SetHeight(26)
     previewFooter:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+
+    local function ResizeProviderPanels(visibleServiceCount)
+        local rowHeight = 42
+        local rowSpacing = 48
+        local lastRowBottom = visibleServiceCount > 0
+            and (224 + ((visibleServiceCount - 1) * rowSpacing) + rowHeight) or 224
+        -- Leave room for the profession summary, divider and footer below the last service row.
+        local requiredHeight = lastRowBottom + 154
+        local availableHeight = math.max(0, (page:GetHeight() or 0) - 80)
+        local panelHeight = math.max(500, requiredHeight, availableHeight)
+        editor:SetHeight(panelHeight)
+        preview:SetHeight(panelHeight)
+    end
+
+    page:SetScript("OnSizeChanged", function()
+        local visibleCount = 0
+        for _, serviceID in ipairs(ns.ServiceOrder or {}) do
+            local row = previewRows[serviceID]
+            if row and row.frame:IsShown() then visibleCount = visibleCount + 1 end
+        end
+        ResizeProviderPanels(visibleCount)
+    end)
 
     self.providerWidgets = {
         displayName = displayName,
@@ -1566,6 +1596,8 @@ function ns:CreateProviderPage(parent)
         previewNote = previewNote,
         previewRows = previewRows,
         previewProfessions = previewProfessions,
+        previewPanel = preview,
+        resizePanels = ResizeProviderPanels,
     }
     return page
 end
@@ -2662,6 +2694,21 @@ function ns:RefreshUI()
             else
                 row.frame:Hide()
             end
+        end
+
+        -- Reflow only visible services so inactive entries never reserve vertical space.
+        local visibleServiceCount = 0
+        for _, serviceID in ipairs(self.ServiceOrder or {}) do
+            local row = widgets.previewRows and widgets.previewRows[serviceID]
+            if row and row.frame:IsShown() then
+                row.frame:ClearAllPoints()
+                row.frame:SetPoint("TOPLEFT", widgets.previewPanel, "TOPLEFT",
+                    16, -224 - (visibleServiceCount * 48))
+                visibleServiceCount = visibleServiceCount + 1
+            end
+        end
+        if widgets.resizePanels then
+            widgets.resizePanels(visibleServiceCount)
         end
 
         local activeProfessionNames = {}

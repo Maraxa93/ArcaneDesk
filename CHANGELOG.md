@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.5-alpha
+- Fixed overlapping service rows, profession summary and discovery footer in the Provider profile preview.
+- Reflowed enabled services and resized the profile panels based on visible rows and available workspace height.
+
+
 ## 0.10.4-alpha
 - Increased the default workspace size and added a draggable resize handle.
 - Saved the window dimensions per character and restored them after reload.
