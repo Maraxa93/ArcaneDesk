@@ -145,7 +145,26 @@ function ns:OpenEnchantingProfession()
     if C_Timer and C_Timer.After then
         C_Timer.After(1.0, function()
             if ns.ScanEnchantingRecipes then
-                ns:ScanEnchantingRecipes()
+                local scan = ns:ScanEnchantingRecipes()
+                if not scan or scan.professionOpen ~= true then
+                    local currentProfession = ""
+                    if type(api.GetBaseProfessionInfo) == "function" then
+                        local currentOK, currentInfo = pcall(api.GetBaseProfessionInfo)
+                        if currentOK and type(currentInfo) == "table" then
+                            currentProfession = tostring(currentInfo.professionName or currentInfo.name or "")
+                        end
+                    end
+
+                    local message = "OpenTradeSkill was called with base ID " .. tostring(openProfessionID)
+                        .. " (discovered line " .. tostring(skillLineID)
+                        .. "), but Enchanting did not become the active profession."
+                    if currentProfession ~= "" then
+                        message = message .. " Current profession: " .. currentProfession .. "."
+                    else
+                        message = message .. " No active profession window was detected."
+                    end
+                    if scan then scan.message = message end
+                end
                 if ns.RefreshUI then ns:RefreshUI() end
             end
         end)
