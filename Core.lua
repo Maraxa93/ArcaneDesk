@@ -1,6 +1,6 @@
 local addonName, ns = ...
 ns = ns or {}
-_G.MageServices = ns
+_G.ArcaneDesk = ns
 
 ns.addonName = addonName
 ns.VERSION = "0.10.22-alpha"
@@ -10,8 +10,8 @@ loader:RegisterEvent("ADDON_LOADED")
 loader:SetScript("OnEvent", function(self, event, loadedAddon)
     if loadedAddon ~= addonName then return end
 
-    if type(MageServicesDB) ~= "table" then
-        MageServicesDB = {}
+    if type(ArcaneDeskDB) ~= "table" then
+        ArcaneDeskDB = {}
     end
 
     if ns.Initialize then
