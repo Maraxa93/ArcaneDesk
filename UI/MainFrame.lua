@@ -1180,49 +1180,56 @@ function ns:CreateOrdersPage(parent)
     Label(page, "Manage incoming service requests and track each order through completion.",
         "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 650)
 
-    local form = CreatePanel(page, 690, 104, 6, -62, COLORS.card)
+    local form = CreatePanel(page, 690, 178, 6, -62, COLORS.card)
     local formAccent = form:CreateTexture(nil, "ARTWORK")
     formAccent:SetHeight(2)
     formAccent:SetPoint("TOPLEFT", form, "TOPLEFT", 1, -1)
     formAccent:SetPoint("TOPRIGHT", form, "TOPRIGHT", -1, -1)
     SetTextureColor(formAccent, COLORS.gold)
 
-    Label(form, "ADD LOCAL ORDER", "GameFontNormalSmall", "TOPLEFT", form, "TOPLEFT", 12, -15, 150)
+    Label(form, "NEW LOCAL ORDER", "GameFontNormalSmall",
+        "TOPLEFT", form, "TOPLEFT", 12, -16, 200)
         :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
 
-    local buyer = EditBox(form, 104, 48)
-    buyer:SetPoint("TOPLEFT", form, "TOPLEFT", 12, -39)
+    Label(form, "CUSTOMER", "GameFontNormalSmall",
+        "TOPLEFT", form, "TOPLEFT", 12, -43, 145)
+        :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+    local buyer = EditBox(form, 152, 48)
+    buyer:SetPoint("TOPLEFT", form, "TOPLEFT", 12, -66)
     buyer:SetText("")
 
-    local service = EditBox(form, 124, 64)
-    service:SetPoint("TOPLEFT", form, "TOPLEFT", 124, -39)
+    Label(form, "SERVICE", "GameFontNormalSmall",
+        "TOPLEFT", form, "TOPLEFT", 178, -43, 145)
+        :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+    local service = EditBox(form, 154, 64)
+    service:SetPoint("TOPLEFT", form, "TOPLEFT", 178, -66)
     service:SetText("")
 
-    local request = EditBox(form, 178, 120)
-    request:SetPoint("TOPLEFT", form, "TOPLEFT", 256, -39)
-    request:SetText("")
-
-    local price = EditBox(form, 86, 24)
-    price:SetPoint("TOPLEFT", form, "TOPLEFT", 442, -39)
+    Label(form, "PRICE", "GameFontNormalSmall",
+        "TOPLEFT", form, "TOPLEFT", 346, -43, 100)
+        :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+    local price = EditBox(form, 110, 24)
+    price:SetPoint("TOPLEFT", form, "TOPLEFT", 346, -66)
     price:SetText("")
 
-    Label(form, "CUSTOMER", "GameFontNormalSmall", "TOPLEFT", form, "TOPLEFT", 12, -28, 100)
+    Label(form, "REQUEST DETAILS", "GameFontNormalSmall",
+        "TOPLEFT", form, "TOPLEFT", 12, -104, 250)
         :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
-    Label(form, "SERVICE", "GameFontNormalSmall", "TOPLEFT", form, "TOPLEFT", 124, -28, 120)
-        :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
-    Label(form, "REQUEST DETAILS", "GameFontNormalSmall", "TOPLEFT", form, "TOPLEFT", 256, -28, 180)
-        :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
-    Label(form, "PRICE", "GameFontNormalSmall", "TOPLEFT", form, "TOPLEFT", 442, -28, 80)
-        :SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+    local request = EditBox(form, 500, 120)
+    request:SetPoint("TOPLEFT", form, "TOPLEFT", 12, -128)
+    request:SetText("")
 
-    local addOrder = Button(form, "Add order", 104, 27)
-    addOrder:SetPoint("TOPLEFT", form, "TOPLEFT", 540, -39)
+    local addOrder = Button(form, "Add order", 132, 27)
+    addOrder:SetPoint("TOPLEFT", form, "TOPLEFT", 536, -128)
 
-    self.ordersFormStatus = Label(form, "Local entries only — online requests will be enabled after cross-client testing.",
-        "GameFontHighlightSmall", "BOTTOMLEFT", form, "BOTTOMLEFT", 12, 10, 650)
+    self.ordersFormStatus = Label(form,
+        "LOCAL TEST DATA ONLY  ·  Online requests will be enabled after cross-client testing.",
+        "GameFontHighlightSmall", "BOTTOMLEFT", form, "BOTTOMLEFT", 12, 8, 650)
 
     addOrder:SetScript("OnClick", function()
-        local ok, result = ns:CreateLocalOrder(buyer:GetText(), service:GetText(), request:GetText(), price:GetText())
+        local ok, result = ns:CreateLocalOrder(
+            buyer:GetText(), service:GetText(), request:GetText(), price:GetText()
+        )
         if ok then
             buyer:SetText("")
             service:SetText("")
@@ -1242,14 +1249,14 @@ function ns:CreateOrdersPage(parent)
 
     self.orderFilters = {}
     local filters = {
-        { id = "all", label = "All" },
+        { id = "all", label = "All orders" },
         { id = "pending", label = "Pending" },
         { id = "active", label = "Accepted" },
         { id = "history", label = "History" },
     }
     for index, filter in ipairs(filters) do
-        local button = Button(page, filter.label, 104, 25)
-        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 112), -178)
+        local button = Button(page, filter.label, 112, 26)
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", 8 + ((index - 1) * 120), -256)
         local filterID = filter.id
         button:SetScript("OnClick", function()
             self.currentOrderFilter = filterID
@@ -1260,15 +1267,43 @@ function ns:CreateOrdersPage(parent)
     end
 
     self.orderCount = Label(page, "0 orders", "GameFontHighlightSmall",
-        "TOPRIGHT", page, "TOPRIGHT", -30, -184, 170)
+        "TOPRIGHT", page, "TOPRIGHT", -30, -262, 210)
+    self.orderCount:SetJustifyH("RIGHT")
 
-    local scroll, child = CreateScrollArea(page, -210, -28)
+    local scroll, child = CreateScrollArea(page, -292, -28)
     self.ordersScroll = scroll
     self.ordersChild = child
     child:SetWidth(700)
     self.orderRows = {}
-    self.ordersEmpty = Label(child, "No orders in this view. Add a local order above to try the workflow.",
-        "GameFontHighlight", "TOPLEFT", child, "TOPLEFT", 12, -14, 590)
+
+    self.ordersEmptyPanel = CreatePanel(child, 560, 148, 70, -24, COLORS.card)
+    local emptyAccent = self.ordersEmptyPanel:CreateTexture(nil, "ARTWORK")
+    emptyAccent:SetHeight(2)
+    emptyAccent:SetPoint("TOPLEFT", self.ordersEmptyPanel, "TOPLEFT", 1, -1)
+    emptyAccent:SetPoint("TOPRIGHT", self.ordersEmptyPanel, "TOPRIGHT", -1, -1)
+    SetTextureColor(emptyAccent, COLORS.gold)
+
+    local emptyIcon = self.ordersEmptyPanel:CreateTexture(nil, "ARTWORK")
+    emptyIcon:SetSize(34, 34)
+    emptyIcon:SetPoint("TOP", self.ordersEmptyPanel, "TOP", 0, -22)
+    if C_Spell and C_Spell.GetSpellTexture then
+        local ok, icon = pcall(C_Spell.GetSpellTexture, 1459)
+        if ok and icon then emptyIcon:SetTexture(icon) end
+    end
+
+    self.ordersEmptyTitle = Label(self.ordersEmptyPanel, "YOUR INBOX IS CLEAR",
+        "GameFontNormalLarge", "TOPLEFT", self.ordersEmptyPanel, "TOPLEFT", 18, -66, 524)
+    self.ordersEmptyTitle:SetJustifyH("CENTER")
+    self.ordersEmptyDetail = Label(self.ordersEmptyPanel,
+        "New customer requests will appear here. Add a local test order above to try the workflow.",
+        "GameFontHighlightSmall", "TOPLEFT", self.ordersEmptyPanel, "TOPLEFT", 34, -92, 492)
+    self.ordersEmptyDetail:SetJustifyH("CENTER")
+    self.ordersEmptyHint = Label(self.ordersEmptyPanel,
+        "PENDING   >   ACCEPTED   >   COMPLETED",
+        "GameFontNormalSmall", "BOTTOM", self.ordersEmptyPanel, "BOTTOM", 0, 16, 480)
+    self.ordersEmptyHint:SetJustifyH("CENTER")
+    self.ordersEmptyHint:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+
     self.currentOrderFilter = "all"
     return page
 end
@@ -1313,8 +1348,8 @@ function ns:RefreshOrdersUI()
     end
 
     if self.orderCount then
-        self.orderCount:SetText(tostring(#visible) .. " shown  ·  " .. tostring(pendingCount)
-            .. " pending  ·  " .. tostring(activeCount) .. " active")
+        self.orderCount:SetText(tostring(#visible) .. " shown  ·  "
+            .. tostring(pendingCount) .. " pending  ·  " .. tostring(activeCount) .. " active")
     end
 
     for filterID, button in pairs(self.orderFilters or {}) do
@@ -1322,13 +1357,19 @@ function ns:RefreshOrdersUI()
     end
 
     if #visible == 0 then
-        self.ordersEmpty:SetText(filter == "pending" and "No pending orders."
-            or filter == "active" and "No accepted orders in progress."
-            or filter == "history" and "No completed or declined orders yet."
-            or "No orders yet. Add a local order above to try the workflow.")
-        self.ordersEmpty:Show()
+        self.ordersEmptyTitle:SetText(filter == "pending" and "NO PENDING REQUESTS"
+            or filter == "active" and "NO ACTIVE ORDERS"
+            or filter == "history" and "NO ORDER HISTORY"
+            or "YOUR INBOX IS CLEAR")
+        self.ordersEmptyDetail:SetText(filter == "pending" and "New customer requests waiting for your response will appear here."
+            or filter == "active" and "Orders you accept will be listed here until they are completed or cancelled."
+            or filter == "history" and "Completed, declined and cancelled orders will be kept here."
+            or "New customer requests will appear here. Add a local test order above to try the workflow.")
+        self.ordersEmptyPanel:Show()
+        self.ordersChild:SetHeight(184)
     else
-        self.ordersEmpty:Hide()
+        self.ordersEmptyPanel:Hide()
+        self.ordersChild:SetHeight(math.max(48, (#visible * 88) + 8))
     end
 
     local rowHeight = 88
@@ -1361,7 +1402,8 @@ function ns:RefreshOrdersUI()
         end
 
         row.buyer:SetText(tostring(order.buyer or "Unknown customer"))
-        row.detail:SetText(tostring(order.service or "Service") .. "  ·  " .. tostring(order.createdAt and date and date("%d %b %H:%M", order.createdAt) or "Local order"))
+        row.detail:SetText(tostring(order.service or "Service") .. "  ·  "
+            .. tostring(order.createdAt and date and date("%d %b %H:%M", order.createdAt) or "Local order"))
         row.request:SetText(tostring(order.request or ""))
         local priceText = tostring(order.price or "")
         row.price:SetText(priceText ~= "" and priceText or "On request")
@@ -1422,8 +1464,6 @@ function ns:RefreshOrdersUI()
     for id, row in pairs(self.orderRows) do
         if not visibleIDs[id] then row:Hide() end
     end
-
-    self.ordersChild:SetHeight(math.max(48, (#visible * rowHeight) + 8))
 end
 
 function ns:RefreshUI()
