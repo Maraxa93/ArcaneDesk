@@ -150,7 +150,7 @@ local function CreateScrollArea(parent, topOffset, rightOffset)
     scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, topOffset or -70)
     scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", rightOffset or -28, 8)
     local child = CreateFrame("Frame", nil, scroll)
-    child:SetSize(600, 1)
+    child:SetSize(700, 1)
     scroll:SetScrollChild(child)
     return scroll, child
 end
@@ -838,10 +838,29 @@ function ns:CreateMainFrame()
 
     Background(frame, COLORS.window)
 
-    local outerBorder = frame:CreateTexture(nil, "BORDER")
-    outerBorder:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    outerBorder:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    outerBorder:SetColorTexture(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 0.45)
+    local topBorder = frame:CreateTexture(nil, "BORDER")
+    topBorder:SetHeight(1)
+    topBorder:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    topBorder:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    SetTextureColor(topBorder, COLORS.gold)
+
+    local bottomBorder = frame:CreateTexture(nil, "BORDER")
+    bottomBorder:SetHeight(1)
+    bottomBorder:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    bottomBorder:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    SetTextureColor(bottomBorder, COLORS.gold)
+
+    local leftBorder = frame:CreateTexture(nil, "BORDER")
+    leftBorder:SetWidth(1)
+    leftBorder:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    leftBorder:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    SetTextureColor(leftBorder, COLORS.gold)
+
+    local rightBorder = frame:CreateTexture(nil, "BORDER")
+    rightBorder:SetWidth(1)
+    rightBorder:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    rightBorder:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    SetTextureColor(rightBorder, COLORS.gold)
 
     local innerBackground = frame:CreateTexture(nil, "BACKGROUND")
     innerBackground:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
