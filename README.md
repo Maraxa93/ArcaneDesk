@@ -4,7 +4,7 @@
 
 A modular, community-driven service marketplace addon for **World of Warcraft: Forever**. Mage Services lets players publish profession and crafting offers, discover other providers, and manage service requests without leaving the game.
 
-<sub>Current development version: **0.10.21-alpha** · WoW Forever interface **16001** · Lua **5.1**</sub>
+<sub>Current development version: **0.10.22-alpha** · WoW Forever interface **16001** · Lua **5.1**</sub>
 
 ## Features
 
@@ -17,7 +17,7 @@ A modular, community-driven service marketplace addon for **World of Warcraft: F
 ### Provider Discovery
 - Scan players through **Guild**, **Party**, **Raid**, and **Instance Chat** addon-message routes.
 - Search a specific player directly through **Whisper**.
-- Receive provider summaries with status, display name, note, learned professions, and active offers.
+- Receive provider summaries with status, display name, note, learned professions, and active offers; Enchanting is prioritized in the compact offer summary so it remains visible alongside Mage utility offers.
 - View discovered providers and their current availability.
 - Provider heartbeat checks refresh availability and mark previously discovered providers offline when they stop responding.
 

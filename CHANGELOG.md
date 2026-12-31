@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.22-alpha
+- Fixed Discovery provider summaries dropping Enchanting when earlier Mage utility and profession offers filled the former 84-character offer field.
+- Prioritized Enchanting above secondary profession offers and expanded the offer budget dynamically while keeping the full addon-message packet within 250 bytes.
+- Added a regression test based on a crowded Food, Water, Portal, Enchanting and Tailoring offer list.
+
 ## 0.10.21-alpha
 - Added a Clear History action in the Orders History view with an explicit confirmation dialog.
 - Clearing history removes completed, declined, and cancelled entries only; pending and accepted orders remain intact.

@@ -210,6 +210,7 @@ local function BuildProviderSummary(token)
     end
 
     local enchantingProfessionConfig
+    local otherProfessionOffers = {}
     for _, profession in ipairs((ns.ProfessionScan and ns.ProfessionScan.professions) or {}) do
         if profession.isLearned == true then
             local professionKey = tostring(profession.key or "")
@@ -222,11 +223,16 @@ local function BuildProviderSummary(token)
             if isEnchanting then
                 enchantingProfessionConfig = config
             elseif config and config.enabled then
-                AddOffer(professionName, config.price or "")
+                otherProfessionOffers[#otherProfessionOffers + 1] = {
+                    name = professionName,
+                    price = config.price or "",
+                }
             end
         end
     end
 
+    -- Enchanting is a core Mage service. Add it before secondary professions so
+    -- it is not silently pushed out when the discovery payload has limited room.
     local enchantCount = 0
     for _, config in pairs(profile.enchantingOffers or {}) do
         if type(config) == "table" and config.enabled then
@@ -240,20 +246,31 @@ local function BuildProviderSummary(token)
         AddOffer("Enchanting", enchantingProfessionConfig.price or "")
     end
 
-    local offers = SafeField(JoinOffers(84), 84)
-    if offers == "" then offers = "No active offers" end
-    local packet = table.concat({
-        "M", tostring(token), status, displayName, note, professions, offers,
-    }, "|")
+    for _, offer in ipairs(otherProfessionOffers) do
+        AddOffer(offer.name, offer.price)
+    end
 
-    -- Keep below WoW's 255-byte addon-message payload limit.
+    -- Reserve as much of the 250-byte message as possible for offers, up to
+    -- 110 bytes. The previous fixed 84-byte limit hid valid offers such as Enchanting.
+    local header = table.concat({
+        "M", tostring(token), status, displayName, note, professions,
+    }, "|")
+    local offerBudget = math.max(0, math.min(110, 250 - #header - 1))
+    local offers = SafeField(JoinOffers(offerBudget), offerBudget)
+    if offers == "" then offers = "No active offers" end
+    local packet = header .. "|" .. offers
+
+    -- Defensive fallback if a future field expansion unexpectedly exceeds the cap.
     if #packet > 250 then
         note = SafeField(note, 20)
         professions = SafeField(professions, 30)
-        offers = SafeField(JoinOffers(72), 72)
-        packet = table.concat({
-            "M", tostring(token), status, displayName, note, professions, offers,
+        header = table.concat({
+            "M", tostring(token), status, displayName, note, professions,
         }, "|")
+        offerBudget = math.max(0, 250 - #header - 1)
+        offers = SafeField(JoinOffers(offerBudget), offerBudget)
+        if offers == "" then offers = "No active offers" end
+        packet = header .. "|" .. offers
     end
     return packet
 end

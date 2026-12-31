@@ -287,11 +287,43 @@ test("provider summary groups catalogue items and avoids service duplication", f
     assertEqual(summary.displayName, "Arcane Shop")
     assertEqual(summary.professions, "Tailoring 300, Enchanting 300")
     assertEqual(summary.offers,
-        "Food x2:Quote, Conjured Water:1g, Stormwind:10g, Tailoring:15g, Enchanting x2:5g")
+        "Food x2:Quote, Conjured Water:1g, Stormwind:10g, Enchanting x2:5g, Tailoring:15g")
     assertFalse(string.find(summary.offers, "Food & Water", 1, true),
         "parent Food & Water service should be suppressed when specific items exist")
     assertEqual(#summary.packet <= 250, true,
         "provider summary must remain below the addon-message payload limit")
+end)
+
+test("provider summary preserves Enchanting when long Mage offers fill the previous payload limit", function()
+    resetDatabase()
+    local profile = ns:GetProfile()
+    profile.provider.status = "available"
+    profile.catalog.food.sweetRoll.enabled = true
+    profile.catalog.food.sweetRoll.price = "1g"
+    profile.catalog.water.crystalWater.enabled = true
+    profile.catalog.water.crystalWater.price = "1g"
+    profile.catalog.portals.stormwind.enabled = true
+    profile.catalog.portals.ironforge.enabled = true
+    profile.catalog.portals.darnassus.enabled = true
+
+    profile.professionServices["333"] = { enabled = true, price = "5g" }
+    profile.professionServices["197"] = { enabled = true, price = "5g" }
+    profile.enchantingOffers["enchant-1"] = { enabled = true, price = "5g" }
+    profile.enchantingOffers["enchant-2"] = { enabled = true, price = "5g" }
+    ns.ProfessionScan = {
+        professions = {
+            { key = 333, name = "Enchanting", isLearned = true, skillLoaded = true, skillLevel = 300 },
+            { key = 197, name = "Tailoring", isLearned = true, skillLoaded = true, skillLevel = 300 },
+        },
+    }
+
+    local summary = requestProviderSummary("summary-packed")
+    assertTrue(string.find(summary.offers, "Enchanting x2:5g", 1, true) ~= nil,
+        "selected Enchanting recipes must remain visible in Discovery")
+    assertTrue(string.find(summary.offers, "Tailoring:5g", 1, true) ~= nil,
+        "secondary profession offers should remain when payload space allows")
+    assertEqual(#summary.packet <= 250, true,
+        "expanded offer list must still fit the addon-message payload limit")
 end)
 
 test("provider summary keeps a single catalogue item identifiable", function()
