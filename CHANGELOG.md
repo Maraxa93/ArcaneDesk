@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.1-alpha
+- Added a diagnostic command to test addon-message communication through a shared temporary custom chat channel.
+- Added automatic ping replies from other Mage Services clients in the test channel.
+- Added clear reporting for unsupported channel APIs, join failures, send errors and unconfirmed delivery.
+- Kept custom-channel testing isolated from existing provider discovery, whisper communication and online orders.
+
 ## 0.10.0-alpha
 - Added direct online service requests from the Provider Discovery cards and Orders composer.
 - Added persistent incoming and outgoing remote order records alongside existing local orders.
