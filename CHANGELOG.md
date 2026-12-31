@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.15-alpha
+- Grouped enabled Food, Water and Portal catalogue entries in Provider Discovery without duplicating their parent services.
+- Kept a single active item or destination identifiable, while summarizing multiple entries by category count.
+- Combined Enchanting recipe offers with the Enchanting profession service and improved summary space for other professions.
+- Added Lua 5.1 unit tests for discovery summaries, online order acknowledgements, duplicate messages, status transitions and send failures.
+
 ## 0.10.14-alpha
 - Continued pre-release development in the existing 0.10.x alpha version line.
 - No functional changes; version metadata only.

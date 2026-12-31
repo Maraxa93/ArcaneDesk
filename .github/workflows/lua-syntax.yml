@@ -20,3 +20,5 @@ jobs:
       - name: Parse all addon Lua files
         run: |
           find . -type f -name '*.lua' -print0 | xargs -0 -r -n1 luac5.1 -p
+      - name: Run Lua 5.1 unit tests
+        run: lua5.1 tests/run.lua

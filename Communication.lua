@@ -119,51 +119,128 @@ local function BuildProviderSummary(token)
     end
     local professions = SafeField(table.concat(professionParts, ", "), 42)
 
-    local offerParts = {}
+    local offerEntries = {}
+    local seenOffers = {}
     local function AddOffer(label, price)
-        if #offerParts >= 4 then return end
         label = SafeField(label, 18)
         price = SafeField(price ~= "" and price or "Quote", 10)
-        if label ~= "" then offerParts[#offerParts + 1] = label .. ":" .. price end
+        if label == "" then return end
+
+        local key = string.lower(label)
+        if seenOffers[key] then return end
+        seenOffers[key] = true
+        offerEntries[#offerEntries + 1] = label .. ":" .. price
     end
 
-    for _, serviceID in ipairs(ns.ServiceOrder or {}) do
-        local setting = profile.services and profile.services[serviceID]
-        local service = ns.Services and ns.Services[serviceID]
-        if setting and setting.enabled and service then
-            AddOffer(service.name, setting.price or "")
+    local function JoinOffers(limit)
+        local parts = {}
+        local length = 0
+        limit = tonumber(limit) or 84
+        for _, entry in ipairs(offerEntries) do
+            local extra = #entry + (#parts > 0 and 2 or 0)
+            if length + extra <= limit then
+                parts[#parts + 1] = entry
+                length = length + extra
+            end
         end
+        return table.concat(parts, ", ")
     end
 
+    -- Prefer specific catalogue entries over their broad parent-service toggle.
+    -- Multiple enabled ranks/destinations are represented by one concise category count.
     local categoryOrder = { "food", "water", "portals" }
+    local categoryLabels = { food = "Food", water = "Water", portals = "Portals" }
+    local categoryCounts = {}
+    local categoryFirstOffers = {}
     for _, category in ipairs(categoryOrder) do
         local definitions = ns.Catalogs and ns.Catalogs[category] or {}
         local settings = profile.catalog and profile.catalog[category] or {}
+        local count = 0
         for _, item in ipairs(definitions) do
             local config = settings[item.key]
             if config and config.enabled then
-                AddOffer(item.name, config.price or "")
+                count = count + 1
+                if not categoryFirstOffers[category] then
+                    categoryFirstOffers[category] = { name = item.name, price = config.price or "" }
+                end
+            end
+        end
+        categoryCounts[category] = count
+    end
+
+    local foodWaterCount = (categoryCounts.food or 0) + (categoryCounts.water or 0)
+    local foodWaterService = profile.services and profile.services.foodWater
+    if foodWaterCount == 0 then
+        if foodWaterService and foodWaterService.enabled then
+            AddOffer("Food & Water", foodWaterService.price or "")
+        end
+    else
+        for _, category in ipairs({ "food", "water" }) do
+            local count = categoryCounts[category] or 0
+            if count == 1 then
+                local item = categoryFirstOffers[category]
+                AddOffer(item.name, item.price)
+            elseif count > 1 then
+                AddOffer(categoryLabels[category] .. " x" .. tostring(count), "")
             end
         end
     end
 
+    local portalService = profile.services and profile.services.portals
+    if (categoryCounts.portals or 0) == 0 then
+        if portalService and portalService.enabled then
+            AddOffer("Portals", portalService.price or "")
+        end
+    elseif categoryCounts.portals == 1 then
+        local item = categoryFirstOffers.portals
+        AddOffer(item.name, item.price)
+    else
+        AddOffer("Portals x" .. tostring(categoryCounts.portals), "")
+    end
+
+    -- Preserve additional non-catalogue service categories, if the addon adds them later.
+    for _, serviceID in ipairs(ns.ServiceOrder or {}) do
+        if serviceID ~= "foodWater" and serviceID ~= "portals" then
+            local setting = profile.services and profile.services[serviceID]
+            local service = ns.Services and ns.Services[serviceID]
+            if setting and setting.enabled and service then
+                AddOffer(service.name, setting.price or "")
+            end
+        end
+    end
+
+    local enchantingProfessionConfig
     for _, profession in ipairs((ns.ProfessionScan and ns.ProfessionScan.professions) or {}) do
         if profession.isLearned == true then
+            local professionKey = tostring(profession.key or "")
+            local professionName = tostring(profession.name or "")
             local config = profile.professionServices
-                and profile.professionServices[tostring(profession.key)]
-            if config and config.enabled then
-                AddOffer(profession.name, config.price or "")
+                and profile.professionServices[professionKey]
+            local isEnchanting = professionKey == "333"
+                or string.lower(professionName) == "enchanting"
+
+            if isEnchanting then
+                enchantingProfessionConfig = config
+            elseif config and config.enabled then
+                AddOffer(professionName, config.price or "")
             end
         end
     end
 
     local enchantCount = 0
     for _, config in pairs(profile.enchantingOffers or {}) do
-        if type(config) == "table" and config.enabled then enchantCount = enchantCount + 1 end
+        if type(config) == "table" and config.enabled then
+            enchantCount = enchantCount + 1
+        end
     end
-    if enchantCount > 0 then AddOffer("Enchanting x" .. tostring(enchantCount), "Quote") end
+    if enchantCount > 0 then
+        AddOffer("Enchanting x" .. tostring(enchantCount),
+            enchantingProfessionConfig and enchantingProfessionConfig.price or "")
+    elseif enchantingProfessionConfig and enchantingProfessionConfig.enabled then
+        AddOffer("Enchanting", enchantingProfessionConfig.price or "")
+    end
 
-    local offers = SafeField(table.concat(offerParts, ", "), 72)
+    local offers = SafeField(JoinOffers(84), 84)
     if offers == "" then offers = "No active offers" end
     local packet = table.concat({
         "M", tostring(token), status, displayName, note, professions, offers,
@@ -173,14 +250,13 @@ local function BuildProviderSummary(token)
     if #packet > 250 then
         note = SafeField(note, 20)
         professions = SafeField(professions, 30)
-        offers = SafeField(offers, 54)
+        offers = SafeField(JoinOffers(72), 72)
         packet = table.concat({
             "M", tostring(token), status, displayName, note, professions, offers,
         }, "|")
     end
     return packet
 end
-
 local function NewDiscoveryToken()
     return tostring(math.floor((GetTime and GetTime() or 0) * 1000))
         .. tostring(math.random(1000, 9999))
