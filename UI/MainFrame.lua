@@ -2089,32 +2089,32 @@ function ns:CreateMainFrame()
     frame:SetSize(MAIN_WIDTH, MAIN_HEIGHT)
 
     local settings = self:GetProfile().settings or {}
-    local savedPosition = settings.mainFramePosition
+    -- Use a fresh key: the previous release could save an off-screen position.
+    local savedPosition = settings.mainFramePositionV2
     local uiWidth = UIParent:GetWidth() or MAIN_WIDTH
     local uiHeight = UIParent:GetHeight() or MAIN_HEIGHT
-    local centerX, centerY
 
     if type(savedPosition) == "table"
         and type(savedPosition.x) == "number"
-        and type(savedPosition.y) == "number" then
-        centerX = savedPosition.x * uiWidth
-        centerY = savedPosition.y * uiHeight
+        and type(savedPosition.y) == "number"
+        and savedPosition.x >= 0 and savedPosition.x <= 1
+        and savedPosition.y >= 0 and savedPosition.y <= 1 then
+        local centerX = savedPosition.x * uiWidth
+        local centerY = savedPosition.y * uiHeight
 
-        -- Keep the entire window on-screen when the resolution or UI scale changes.
-        local halfWidth = math.min(MAIN_WIDTH / 2, math.max(0, uiWidth / 2 - 20))
-        local halfHeight = math.min(MAIN_HEIGHT / 2, math.max(0, uiHeight / 2 - 20))
-        centerX = math.max(halfWidth + 20, math.min(uiWidth - halfWidth - 20, centerX))
-        centerY = math.max(halfHeight + 20, math.min(uiHeight - halfHeight - 20, centerY))
-        frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT",
-            centerX, centerY)
+        -- Keep the full window inside the usable screen area.
+        local halfWidth = math.min(MAIN_WIDTH / 2, uiWidth / 2)
+        local halfHeight = math.min(MAIN_HEIGHT / 2, uiHeight / 2)
+        centerX = math.max(halfWidth, math.min(uiWidth - halfWidth, centerX))
+        centerY = math.max(halfHeight, math.min(uiHeight - halfHeight, centerY))
+        frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", centerX, centerY)
     else
         frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     end
     frame:SetFrameStrata("DIALOG")
     frame:SetMovable(true)
     frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetClampedToScreen(false)
+    frame:SetClampedToScreen(true)
 
     Background(frame, COLORS.window)
 
@@ -2192,9 +2192,16 @@ function ns:CreateMainFrame()
             return
         end
 
+        -- Clamp the saved center as well, so an invalid drag cannot persist
+        -- a position that hides the title bar outside the screen.
+        local halfWidth = math.min(MAIN_WIDTH / 2, width / 2)
+        local halfHeight = math.min(MAIN_HEIGHT / 2, height / 2)
+        x = math.max(halfWidth, math.min(width - halfWidth, x))
+        y = math.max(halfHeight, math.min(height - halfHeight, y))
+
         local profile = ns:GetProfile()
         profile.settings = profile.settings or {}
-        profile.settings.mainFramePosition = {
+        profile.settings.mainFramePositionV2 = {
             x = x / width,
             y = y / height,
         }
@@ -2221,18 +2228,17 @@ function ns:CreateMainFrame()
         SaveFramePosition()
     end)
 
-    -- Use explicit mouse down/up handling rather than relying on drag-threshold
-    -- events from a child frame. Save the frame's normalized screen position at
-    -- the end of every drag so reopening/reloading never recenters it.
+    -- Use WoW's native drag lifecycle so the drag reliably ends even when
+    -- the cursor is released outside the narrow title bar.
     header:EnableMouse(true)
-    header:SetScript("OnMouseDown", function(_, mouseButton)
-        if mouseButton ~= "LeftButton" then return end
+    header:RegisterForDrag("LeftButton")
+    header:SetScript("OnDragStart", function()
         if InCombatLockdown and InCombatLockdown() then return end
         moving = true
         frame:StartMoving()
     end)
-    header:SetScript("OnMouseUp", function(_, mouseButton)
-        if mouseButton ~= "LeftButton" or not moving then return end
+    header:SetScript("OnDragStop", function()
+        if not moving then return end
         moving = false
         if not (InCombatLockdown and InCombatLockdown()) then
             frame:StopMovingOrSizing()
@@ -2311,9 +2317,22 @@ SlashCmdList.MAGESERVICES = function(message)
             print("|cffff5555Mage Services:|r Communication module is unavailable.")
         end
         return
+    elseif command == "reset" then
+        local profile = ns:GetProfile()
+        profile.settings = profile.settings or {}
+        profile.settings.mainFramePosition = nil
+        profile.settings.mainFramePositionV2 = nil
+        if not ns.mainFrame then ns:CreateMainFrame() end
+        ns.mainFrame:StopMovingOrSizing()
+        ns.mainFrame:ClearAllPoints()
+        ns.mainFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+        ns.mainFrame:Show()
+        print("|cffd9b46aMage Services:|r Window position reset to screen center.")
+        return
     elseif command == "help" then
         print("|cffd9b46aMage Services commands:|r")
         print("/msvc - open or close Mage Services")
+        print("/msvc reset - center the window and clear its saved position")
         print("/msvc test CharacterName - test online addon communication")
         return
     end
