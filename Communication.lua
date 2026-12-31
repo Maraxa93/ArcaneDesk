@@ -544,14 +544,22 @@ function ns:InitializeCommunication()
             local order = FindRemoteOrder(ackID, senderName, "buyer")
             if order then
                 order.delivery = ackStatus
+                local previousStatus = order.status
+                local notificationDetail
                 if ackStatus == "received" then
                     Print("Provider " .. sender .. " received order " .. ackID .. ".")
                 elseif ackStatus == "unavailable" then
                     order.status = "declined"
+                    notificationDetail = "The provider is currently unavailable."
                     Print(sender .. " is not accepting orders right now.")
                 elseif ackStatus == "rejected" then
                     order.status = "declined"
+                    notificationDetail = "The provider could not store your request."
                     Print(sender .. " could not store your order.")
+                end
+                if order.status == "declined" and previousStatus ~= "declined"
+                    and ns.ShowOrderStatusNotification then
+                    ns:ShowOrderStatusNotification(order, "declined", notificationDetail)
                 end
                 if ns.RefreshUI then ns:RefreshUI() end
             end
@@ -564,6 +572,10 @@ function ns:InitializeCommunication()
             local applied, orderOrReason = ns:ApplyRemoteOrderStatus(senderName, statusID, newStatus)
             if applied then
                 Print("Order " .. statusID .. " is now " .. string.upper(newStatus) .. ".")
+                if orderOrReason and orderOrReason.role == "buyer"
+                    and ns.ShowOrderStatusNotification then
+                    ns:ShowOrderStatusNotification(orderOrReason, newStatus)
+                end
             else
                 Print("Ignored order update from " .. sender .. ": " .. tostring(orderOrReason))
             end

@@ -411,6 +411,83 @@ test("failed online-order sends roll back the newly inserted order", function()
     assertEqual(#ns:GetOrders(), before)
 end)
 
+test("buyers receive one notification for each valid remote order status change", function()
+    resetDatabase()
+    local notifications = {}
+    ns.ShowOrderStatusNotification = function(_, order, status, detail)
+        notifications[#notifications + 1] = {
+            order = order, status = status, detail = detail,
+        }
+    end
+
+    local ok, acceptedOrder = ns:AddRemoteOrder({
+        remoteID = "notify-accepted", peer = "Provider", role = "buyer",
+        service = "Portal", request = "Darnassus",
+    })
+    assertTrue(ok)
+    dispatch("O|S|notify-accepted|accepted", "Provider-Realm")
+    assertEqual(acceptedOrder.status, "accepted")
+    assertEqual(#notifications, 1)
+    assertEqual(notifications[1].status, "accepted")
+
+    dispatch("O|S|notify-accepted|accepted", "Provider-Realm")
+    assertEqual(#notifications, 1,
+        "repeated status packet must not show a duplicate notification")
+
+    dispatch("O|S|notify-accepted|completed", "Provider-Realm")
+    assertEqual(acceptedOrder.status, "completed")
+    assertEqual(#notifications, 2)
+    assertEqual(notifications[2].status, "completed")
+
+    local declinedOK, declinedOrder = ns:AddRemoteOrder({
+        remoteID = "notify-declined", peer = "Provider", role = "buyer",
+        service = "Enchanting", request = "Enchant chest",
+    })
+    assertTrue(declinedOK)
+    dispatch("O|S|notify-declined|declined", "Provider-Realm")
+    assertEqual(declinedOrder.status, "declined")
+    assertEqual(#notifications, 3)
+    assertEqual(notifications[3].status, "declined")
+
+    local cancelledOK, cancelledOrder = ns:AddRemoteOrder({
+        remoteID = "notify-cancelled", peer = "Provider", role = "buyer",
+        service = "Food", request = "One stack",
+    })
+    assertTrue(cancelledOK)
+    dispatch("O|S|notify-cancelled|accepted", "Provider-Realm")
+    dispatch("O|S|notify-cancelled|cancelled", "Provider-Realm")
+    assertEqual(cancelledOrder.status, "cancelled")
+    assertEqual(#notifications, 5)
+    assertEqual(notifications[4].status, "accepted")
+    assertEqual(notifications[5].status, "cancelled")
+end)
+
+test("provider unavailable or rejected ACK notifies the buyer once", function()
+    resetDatabase()
+    local notifications = {}
+    ns.ShowOrderStatusNotification = function(_, order, status, detail)
+        notifications[#notifications + 1] = {
+            order = order, status = status, detail = detail,
+        }
+    end
+
+    local ok, order = ns:AddRemoteOrder({
+        remoteID = "notify-unavailable", peer = "Provider", role = "buyer",
+        service = "Portal", request = "Ironforge",
+    })
+    assertTrue(ok)
+
+    dispatch("O|R|notify-unavailable|unavailable", "Provider-Realm")
+    assertEqual(order.status, "declined")
+    assertEqual(#notifications, 1)
+    assertEqual(notifications[1].status, "declined")
+    assertEqual(notifications[1].detail, "The provider is currently unavailable.")
+
+    dispatch("O|R|notify-unavailable|unavailable", "Provider-Realm")
+    assertEqual(#notifications, 1,
+        "duplicate unavailable ACK must not show a second notification")
+end)
+
 test("offline providers reject incoming online orders without storing them", function()
     resetDatabase()
     local profile = ns:GetProfile()

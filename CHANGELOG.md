@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.18-alpha
+- Added buyer-side toast notifications for accepted, declined, completed and cancelled online orders.
+- Added a clear message when a provider is unavailable or cannot store an incoming request.
+- Reused the existing notification queue so incoming orders and status updates do not overlap; duplicate status packets do not create repeat notifications.
+- Added automated tests for buyer notifications across valid status transitions and provider-unavailable ACKs.
+
 ## 0.10.17-alpha
 - Added an on-screen notification for newly received online orders, with customer, service, request and price details.
 - Added Accept and Decline actions, a dismiss control and automatic timeout after 12 seconds.

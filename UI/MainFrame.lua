@@ -3611,6 +3611,107 @@ end
 
 
 local ORDER_NOTIFICATION_SECONDS = 12
+local ORDER_STATUS_NOTIFICATION_SECONDS = 8
+
+local ORDER_STATUS_TITLES = {
+    accepted = "ORDER ACCEPTED",
+    declined = "ORDER DECLINED",
+    completed = "ORDER COMPLETED",
+    cancelled = "ORDER CANCELLED",
+}
+
+local ORDER_STATUS_MESSAGES = {
+    accepted = "The provider accepted your request.",
+    declined = "The provider declined your request.",
+    completed = "Your service request has been completed.",
+    cancelled = "The service request was cancelled.",
+}
+
+local function NotificationKey(kind, order, status)
+    return table.concat({
+        tostring(kind or ""),
+        tostring(order and order.id or ""),
+        tostring(status or ""),
+    }, ":")
+end
+
+function ns:EnsureOrderNotificationFrame()
+    if self.orderNotificationFrame then return self.orderNotificationFrame end
+
+    local frame = CreateFrame("Frame", "MageServicesOrderNotificationFrame", UIParent)
+    frame:SetSize(440, 204)
+    frame:SetPoint("TOP", UIParent, "TOP", 0, -132)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetFrameLevel(100)
+    frame:SetClampedToScreen(true)
+    frame:EnableMouse(true)
+    Background(frame, COLORS.card)
+    Outline(frame, { 0.48, 0.39, 0.25, 1 })
+
+    local header = frame:CreateTexture(nil, "BORDER")
+    header:SetHeight(42)
+    header:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+    header:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
+    SetTextureColor(header, COLORS.header)
+
+    local accent = frame:CreateTexture(nil, "ARTWORK")
+    accent:SetWidth(4)
+    accent:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+    accent:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1, 1)
+    SetTextureColor(accent, COLORS.gold)
+
+    local brand = Label(frame, "MAGE SERVICES", "GameFontNormalSmall",
+        "TOPLEFT", frame, "TOPLEFT", 18, -11, 250)
+    brand:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+
+    frame.title = Label(frame, "NEW SERVICE REQUEST", "GameFontNormalLarge",
+        "TOPLEFT", frame, "TOPLEFT", 18, -52, 350)
+    frame.title:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
+
+    frame.customer = Label(frame, "", "GameFontHighlightSmall",
+        "TOPLEFT", frame, "TOPLEFT", 18, -80, 400)
+    frame.service = Label(frame, "", "GameFontNormal",
+        "TOPLEFT", frame, "TOPLEFT", 18, -101, 400)
+    frame.request = Label(frame, "", "GameFontHighlightSmall",
+        "TOPLEFT", frame, "TOPLEFT", 18, -123, 400)
+    frame.price = Label(frame, "", "GameFontNormalSmall",
+        "TOPLEFT", frame, "TOPLEFT", 18, -145, 400)
+    frame.price:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+
+    frame.accept = Button(frame, "ACCEPT", 184, 30)
+    frame.accept:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 18, 12)
+    frame.accept.background:SetColorTexture(0.13, 0.31, 0.21, 1)
+    frame.accept.label:SetTextColor(0.84, 1, 0.88)
+    frame.accept:SetScript("OnClick", function()
+        local current = frame.currentOrder
+        if not current then return end
+        if ns:SetOrderStatus(current.id, "accepted") then
+            ns:DismissOrderNotification()
+        end
+    end)
+
+    frame.decline = Button(frame, "DECLINE", 184, 30)
+    frame.decline:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -18, 12)
+    frame.decline.background:SetColorTexture(0.34, 0.16, 0.16, 1)
+    frame.decline.label:SetTextColor(1, 0.86, 0.84)
+    frame.decline:SetScript("OnClick", function()
+        local current = frame.currentOrder
+        if not current then return end
+        if ns:SetOrderStatus(current.id, "declined") then
+            ns:DismissOrderNotification()
+        end
+    end)
+
+    frame.close = Button(frame, "X", 24, 22)
+    frame.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -8)
+    frame.close:SetScript("OnClick", function()
+        ns:DismissOrderNotification()
+    end)
+
+    frame:Hide()
+    self.orderNotificationFrame = frame
+    return frame
+end
 
 function ns:ShowNextOrderNotification()
     local frame = self.orderNotificationFrame
@@ -3618,24 +3719,53 @@ function ns:ShowNextOrderNotification()
 
     local queue = self.orderNotificationQueue or {}
     while #queue > 0 do
-        local order = table.remove(queue, 1)
-        if type(order) == "table" and order.status == "pending" then
-            self.activeOrderNotification = order
+        local notification = table.remove(queue, 1)
+        local order = notification and (notification.order or notification)
+        local kind = notification and notification.kind or "incoming"
+        local valid = type(order) == "table"
+            and ((kind == "incoming" and order.status == "pending")
+                or (kind == "status" and ORDER_STATUS_TITLES[notification.status] ~= nil))
+
+        if valid then
+            self.activeOrderNotification = notification
+            frame.currentNotification = notification
             frame.currentOrder = order
-            frame.customer:SetText("CUSTOMER  ·  " .. tostring(
-                order.buyer or order.peerDisplay or order.peer or "Unknown player"))
+
+            if kind == "incoming" then
+                frame.title:SetText("NEW SERVICE REQUEST")
+                frame.title:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
+                frame.customer:SetText("CUSTOMER  ·  " .. tostring(
+                    order.buyer or order.peerDisplay or order.peer or "Unknown player"))
+                frame.price:SetText("OFFER  ·  " .. (
+                    tostring(order.price or "") ~= "" and tostring(order.price) or "On request"))
+                frame.accept:Show()
+                frame.decline:Show()
+            else
+                local status = notification.status
+                frame.title:SetText(ORDER_STATUS_TITLES[status])
+                local color = (status == "accepted" or status == "completed")
+                    and COLORS.green or (status == "declined" and COLORS.red or COLORS.muted)
+                frame.title:SetTextColor(color[1], color[2], color[3])
+                frame.customer:SetText("PROVIDER  ·  " .. tostring(
+                    order.peerDisplay or order.peer or "Unknown provider"))
+                frame.price:SetText(notification.detail
+                    or ORDER_STATUS_MESSAGES[status] or "Your order status has changed.")
+                frame.accept:Hide()
+                frame.decline:Hide()
+            end
+
             frame.service:SetText("SERVICE  ·  " .. tostring(order.service or "Service"))
             frame.request:SetText("REQUEST  ·  " .. tostring(order.request or ""))
-            local price = tostring(order.price or "")
-            frame.price:SetText("OFFER  ·  " .. (price ~= "" and price or "On request"))
             frame:Show()
 
             self.orderNotificationToken = (self.orderNotificationToken or 0) + 1
             local token = self.orderNotificationToken
+            local duration = kind == "incoming"
+                and ORDER_NOTIFICATION_SECONDS or ORDER_STATUS_NOTIFICATION_SECONDS
             if C_Timer and type(C_Timer.After) == "function" then
-                C_Timer.After(ORDER_NOTIFICATION_SECONDS, function()
+                C_Timer.After(duration, function()
                     if ns.orderNotificationToken == token
-                        and ns.activeOrderNotification == order then
+                        and ns.activeOrderNotification == notification then
                         ns:DismissOrderNotification()
                     end
                 end)
@@ -3649,10 +3779,27 @@ function ns:DismissOrderNotification()
     self.orderNotificationToken = (self.orderNotificationToken or 0) + 1
     self.activeOrderNotification = nil
     if self.orderNotificationFrame then
+        self.orderNotificationFrame.currentNotification = nil
         self.orderNotificationFrame.currentOrder = nil
         self.orderNotificationFrame:Hide()
     end
     self:ShowNextOrderNotification()
+end
+
+local function QueueOrderNotification(self, notification)
+    local key = notification.key
+    local active = self.activeOrderNotification
+    if active and active.key == key then return false end
+
+    self.orderNotificationQueue = self.orderNotificationQueue or {}
+    for _, queued in ipairs(self.orderNotificationQueue) do
+        if queued.key == key then return false end
+    end
+
+    self.orderNotificationQueue[#self.orderNotificationQueue + 1] = notification
+    self:EnsureOrderNotificationFrame()
+    self:ShowNextOrderNotification()
+    return true
 end
 
 function ns:ShowIncomingOrderNotification(order)
@@ -3663,94 +3810,28 @@ function ns:ShowIncomingOrderNotification(order)
 
     local orderID = tostring(order.id or "")
     if orderID == "" then return false end
-    if self.activeOrderNotification
-        and tostring(self.activeOrderNotification.id) == orderID then
+    return QueueOrderNotification(self, {
+        kind = "incoming",
+        key = NotificationKey("incoming", order),
+        order = order,
+    })
+end
+
+function ns:ShowOrderStatusNotification(order, status, detail)
+    if type(order) ~= "table" or order.remote ~= true
+        or order.role ~= "buyer" or not ORDER_STATUS_TITLES[status] then
         return false
     end
-    for _, queued in ipairs(self.orderNotificationQueue or {}) do
-        if tostring(queued.id) == orderID then return false end
-    end
 
-    self.orderNotificationQueue = self.orderNotificationQueue or {}
-    self.orderNotificationQueue[#self.orderNotificationQueue + 1] = order
-
-    if not self.orderNotificationFrame then
-        local frame = CreateFrame("Frame", "MageServicesOrderNotificationFrame", UIParent)
-        frame:SetSize(440, 204)
-        frame:SetPoint("TOP", UIParent, "TOP", 0, -132)
-        frame:SetFrameStrata("DIALOG")
-        frame:SetFrameLevel(100)
-        frame:SetClampedToScreen(true)
-        frame:EnableMouse(true)
-        Background(frame, COLORS.card)
-        Outline(frame, { 0.48, 0.39, 0.25, 1 })
-
-        local header = frame:CreateTexture(nil, "BORDER")
-        header:SetHeight(42)
-        header:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-        header:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
-        SetTextureColor(header, COLORS.header)
-
-        local accent = frame:CreateTexture(nil, "ARTWORK")
-        accent:SetWidth(4)
-        accent:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-        accent:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1, 1)
-        SetTextureColor(accent, COLORS.gold)
-
-        local brand = Label(frame, "MAGE SERVICES", "GameFontNormalSmall",
-            "TOPLEFT", frame, "TOPLEFT", 18, -11, 250)
-        brand:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
-
-        local title = Label(frame, "NEW SERVICE REQUEST", "GameFontNormalLarge",
-            "TOPLEFT", frame, "TOPLEFT", 18, -52, 350)
-        title:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
-
-        frame.customer = Label(frame, "", "GameFontHighlightSmall",
-            "TOPLEFT", frame, "TOPLEFT", 18, -80, 400)
-        frame.service = Label(frame, "", "GameFontNormal",
-            "TOPLEFT", frame, "TOPLEFT", 18, -101, 400)
-        frame.request = Label(frame, "", "GameFontHighlightSmall",
-            "TOPLEFT", frame, "TOPLEFT", 18, -123, 400)
-        frame.price = Label(frame, "", "GameFontNormalSmall",
-            "TOPLEFT", frame, "TOPLEFT", 18, -145, 400)
-        frame.price:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
-
-        local accept = Button(frame, "ACCEPT", 184, 30)
-        accept:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 18, 12)
-        accept.background:SetColorTexture(0.13, 0.31, 0.21, 1)
-        accept.label:SetTextColor(0.84, 1, 0.88)
-        accept:SetScript("OnClick", function()
-            local current = frame.currentOrder
-            if not current then return end
-            if ns:SetOrderStatus(current.id, "accepted") then
-                ns:DismissOrderNotification()
-            end
-        end)
-
-        local decline = Button(frame, "DECLINE", 184, 30)
-        decline:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -18, 12)
-        decline.background:SetColorTexture(0.34, 0.16, 0.16, 1)
-        decline.label:SetTextColor(1, 0.86, 0.84)
-        decline:SetScript("OnClick", function()
-            local current = frame.currentOrder
-            if not current then return end
-            if ns:SetOrderStatus(current.id, "declined") then
-                ns:DismissOrderNotification()
-            end
-        end)
-
-        local close = Button(frame, "X", 24, 22)
-        close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -8)
-        close:SetScript("OnClick", function()
-            ns:DismissOrderNotification()
-        end)
-
-        frame:Hide()
-        self.orderNotificationFrame = frame
-    end
-
-    self:ShowNextOrderNotification()
-    return true
+    local orderID = tostring(order.id or "")
+    if orderID == "" then return false end
+    return QueueOrderNotification(self, {
+        kind = "status",
+        key = NotificationKey("status", order, status),
+        order = order,
+        status = status,
+        detail = detail,
+    })
 end
 
 SLASH_MAGESERVICES1 = "/mageservices"
