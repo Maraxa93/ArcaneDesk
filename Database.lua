@@ -126,6 +126,92 @@ function ns:CreateLocalOrder(buyer, service, request, price)
     return true, id
 end
 
+function ns:AddRemoteOrder(order)
+    if type(order) ~= "table" or order.remoteID == nil or order.peer == nil then
+        return false, "Invalid remote order."
+    end
+
+    local orders = self:GetOrders()
+    local remoteID = tostring(order.remoteID)
+    local peer = tostring(order.peer)
+    local role = order.role == "provider" and "provider" or "buyer"
+
+    for _, existing in ipairs(orders) do
+        if existing.remote == true and tostring(existing.remoteID) == remoteID
+            and string.lower(tostring(existing.peer or "")) == string.lower(peer)
+            and existing.role == role then
+            return true, existing, false
+        end
+    end
+
+    if #orders >= 100 then
+        return false, "The local order history is full."
+    end
+
+    local now = type(time) == "function" and time() or math.floor(GetTime and GetTime() or 0)
+    local internalID = (role == "provider" and "IN-" or "OUT-") .. remoteID
+    local suffix = 1
+    local used = true
+    while used do
+        used = false
+        for _, existing in ipairs(orders) do
+            if tostring(existing.id) == internalID then
+                used = true
+                suffix = suffix + 1
+                internalID = (role == "provider" and "IN-" or "OUT-") .. remoteID .. "-" .. tostring(suffix)
+                break
+            end
+        end
+    end
+
+    local record = {
+        id = internalID,
+        remoteID = remoteID,
+        remote = true,
+        role = role,
+        peer = peer,
+        buyer = tostring(order.buyer or peer),
+        service = tostring(order.service or "Service"),
+        request = tostring(order.request or ""),
+        price = tostring(order.price or ""),
+        status = "pending",
+        delivery = role == "buyer" and "sending" or "received",
+        createdAt = now,
+        source = "remote",
+    }
+    orders[#orders + 1] = record
+    if self.RefreshUI then self:RefreshUI() end
+    return true, record, true
+end
+
+function ns:ApplyRemoteOrderStatus(peer, remoteID, status)
+    local allowed = {
+        buyer = {
+            pending = { accepted = true, declined = true, cancelled = true },
+            accepted = { completed = true, cancelled = true },
+        },
+        provider = {
+            pending = { cancelled = true },
+            accepted = { cancelled = true },
+        },
+    }
+    for _, order in ipairs(self:GetOrders()) do
+        if order.remote == true and tostring(order.remoteID) == tostring(remoteID)
+            and string.lower(tostring(order.peer or "")) == string.lower(tostring(peer or "")) then
+            local role = order.role == "provider" and "provider" or "buyer"
+            if not (allowed[role] and allowed[role][order.status]
+                and allowed[role][order.status][status]) then
+                return false, "Invalid remote order status transition."
+            end
+            order.status = status
+            order.updatedAt = type(time) == "function" and time() or order.createdAt
+            if self.RefreshUI then self:RefreshUI() end
+            return true, order
+        end
+    end
+    return false, "Matching remote order was not found."
+end
+
 function ns:SetOrderStatus(orderID, status)
     local allowed = {
         pending = { accepted = true, declined = true, cancelled = true },
@@ -141,6 +227,26 @@ function ns:SetOrderStatus(orderID, status)
             if not (allowed[order.status] and allowed[order.status][status]) then
                 return false
             end
+
+            if order.remote == true then
+                local role = order.role == "provider" and "provider" or "buyer"
+                local roleAllowed = role == "provider"
+                    and ((order.status == "pending" and (status == "accepted" or status == "declined" or status == "cancelled"))
+                        or (order.status == "accepted" and (status == "completed" or status == "cancelled")))
+                    or role == "buyer"
+                    and ((order.status == "pending" and status == "cancelled")
+                        or (order.status == "accepted" and status == "cancelled"))
+                if not roleAllowed then return false end
+                if not self.SendOrderStatus then return false end
+                local sent, reason = self:SendOrderStatus(order.peer, order.remoteID, status)
+                if not sent then
+                    if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
+                        DEFAULT_CHAT_FRAME:AddMessage("|cffff5555Mage Services:|r Could not sync order status: " .. tostring(reason))
+                    end
+                    return false
+                end
+            end
+
             order.status = status
             order.updatedAt = type(time) == "function" and time() or order.createdAt
             if self.RefreshUI then self:RefreshUI() end
