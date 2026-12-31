@@ -52,7 +52,13 @@ function ns:FindEnchantingSkillLine()
     for _, skillLineID in ipairs(skillLineIDs) do
         local infoOK, info = pcall(api.GetProfessionInfoBySkillLineID, skillLineID)
         if infoOK and IsEnchantingProfession(info) then
-            return skillLineID, tonumber(info.professionID) or 333, info.professionName
+            -- If the discovered line belongs to a child profession, open its parent
+            -- profession window. For Enchanting this normally resolves to base ID 333.
+            local baseProfessionID = tonumber(info.parentProfessionID)
+                or tonumber(info.professionID)
+                or tonumber(info.skillLineID)
+                or tonumber(skillLineID)
+            return skillLineID, baseProfessionID, info.professionName or info.name
         end
     end
 
