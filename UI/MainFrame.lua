@@ -369,6 +369,10 @@ function ns:RefreshOverviewUI()
         if setting and setting.enabled then enabledServices = enabledServices + 1 end
     end
 
+    for _, setting in pairs(profile.professionServices or {}) do
+        if type(setting) == "table" and setting.enabled then enabledServices = enabledServices + 1 end
+    end
+
     local activeOffers = 0
     for _, group in pairs(profile.catalog or {}) do
         for _, setting in pairs(group or {}) do
@@ -391,7 +395,7 @@ function ns:RefreshOverviewUI()
     widgets.provider.detail:SetText(providerStatus == "offline"
         and "Profile not accepting requests" or "Profile status saved locally")
     widgets.services.value:SetText(tostring(enabledServices))
-    widgets.services.detail:SetText("Service categories enabled")
+    widgets.services.detail:SetText("Mage services and professions enabled")
     widgets.offers.value:SetText(tostring(activeOffers))
     widgets.offers.detail:SetText("Offers marked as visible")
     widgets.enchants.value:SetText(tostring(known) .. " / " .. (total > 0 and tostring(total) or "226"))
@@ -411,8 +415,17 @@ function ns:CreateServicesPage(parent)
     page:SetAllPoints(parent)
 
     Label(page, "Service management", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Choose which Mage services you provide and set your general advertised price.",
+    Label(page, "Mage utilities and every profession learned by this character.",
         "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 650)
+
+    local scroll, child = CreateScrollArea(page, -66, -28)
+    self.servicesScroll = scroll
+    self.servicesChild = child
+    child:SetWidth(700)
+
+    Label(child, "MAGE SERVICES", "GameFontNormalSmall",
+        "TOPLEFT", child, "TOPLEFT", 8, -10, 300)
+        :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
 
     self.serviceRows = {}
     local serviceIcons = {
@@ -424,48 +437,48 @@ function ns:CreateServicesPage(parent)
     for index, serviceId in ipairs(self.ServiceOrder or {}) do
         local service = self.Services[serviceId]
         if service then
-            local row = CreateFrame("Frame", nil, page)
-            row:SetSize(690, 126)
-            row:SetPoint("TOPLEFT", page, "TOPLEFT", 6, -68 - ((index - 1) * 138))
+            local row = CreateFrame("Frame", nil, child)
+            row:SetSize(690, 116)
+            row:SetPoint("TOPLEFT", child, "TOPLEFT", 4, -30 - ((index - 1) * 124))
             Background(row, COLORS.card)
             Outline(row)
 
             local icon = row:CreateTexture(nil, "ARTWORK")
-            icon:SetSize(48, 48)
-            icon:SetPoint("TOPLEFT", row, "TOPLEFT", 16, -17)
+            icon:SetSize(46, 46)
+            icon:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -16)
             SetSpellIcon(icon, serviceIcons[serviceId])
 
             Label(row, string.upper(service.name), "GameFontNormalSmall",
-                "TOPLEFT", row, "TOPLEFT", 78, -18, 340)
+                "TOPLEFT", row, "TOPLEFT", 76, -16, 340)
                 :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
             local description = Label(row, service.description, "GameFontHighlightSmall",
-                "TOPLEFT", row, "TOPLEFT", 78, -43, 390)
+                "TOPLEFT", row, "TOPLEFT", 76, -40, 390)
             if description.SetMaxLines then description:SetMaxLines(2) end
 
             local status = Label(row, "OFFLINE", "GameFontNormalSmall",
-                "TOPRIGHT", row, "TOPRIGHT", -16, -18, 110)
+                "TOPRIGHT", row, "TOPRIGHT", -16, -17, 110)
             status:SetJustifyH("RIGHT")
             local statusDot = row:CreateTexture(nil, "ARTWORK")
             statusDot:SetSize(7, 7)
             statusDot:SetPoint("RIGHT", status, "LEFT", -7, 0)
-            statusDot:SetTexture("Interface\\Buttons\\WHITE8X8")
+            statusDot:SetTexture("Interface\Buttons\WHITE8X8")
             if statusDot.SetMask then
-                pcall(statusDot.SetMask, statusDot, "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+                pcall(statusDot.SetMask, statusDot, "Interface\CHARACTERFRAME\TempPortraitAlphaMask")
             end
             statusDot:SetVertexColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3], 1)
 
-            local toggle = Button(row, "Enable service", 126, 27)
-            toggle:SetPoint("TOPRIGHT", row, "TOPRIGHT", -16, -48)
+            local toggle = Button(row, "Enable service", 126, 25)
+            toggle:SetPoint("TOPRIGHT", row, "TOPRIGHT", -16, -45)
 
             local priceLabel = Label(row, "GENERAL PRICE", "GameFontNormalSmall",
-                "BOTTOMLEFT", row, "BOTTOMLEFT", 78, 20, 110)
+                "BOTTOMLEFT", row, "BOTTOMLEFT", 76, 16, 110)
             priceLabel:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
 
             local price = EditBox(row, 135, 48)
             price:SetJustifyH("CENTER")
-            price:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 190, 12)
+            price:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 188, 8)
 
-            local save = Button(row, "Save price", 94, 25)
+            local save = Button(row, "Save price", 94, 24)
             save:SetPoint("LEFT", price, "RIGHT", 10, 0)
 
             local id = service.id
@@ -491,6 +504,28 @@ function ns:CreateServicesPage(parent)
             }
         end
     end
+
+    local professionHeaderY = 30 + (#(self.ServiceOrder or {}) * 124) + 20
+    self.professionsSectionTitle = Label(child, "PROFESSION SERVICES",
+        "GameFontNormalSmall", "TOPLEFT", child, "TOPLEFT", 8, -professionHeaderY, 300)
+    self.professionsSectionTitle:SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+
+    self.professionScanStatus = Label(child, "Detecting this character's professions...",
+        "GameFontHighlightSmall", "TOPLEFT", child, "TOPLEFT", 8, -(professionHeaderY + 22), 640)
+
+    self.professionRows = {}
+    self.professionEmpty = Label(child,
+        "No additional professions detected. Learn a profession or rescan.",
+        "GameFontHighlightSmall", "TOPLEFT", child, "TOPLEFT", 12, -(professionHeaderY + 54), 590)
+
+    local rescan = Button(page, "Rescan professions", 142, 24)
+    rescan:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -8)
+    rescan:SetScript("OnClick", function()
+        if ns.ScanProfessions then ns:ScanProfessions(false) end
+    end)
+
+    self.professionsHeaderY = professionHeaderY
+    self:RefreshProfessionServicesUI()
     return page
 end
 
@@ -1155,6 +1190,10 @@ function ns:CreateProviderPage(parent)
         end
     end
 
+    local previewProfessions = Label(preview, "No additional profession services enabled.",
+        "GameFontHighlightSmall", "TOPLEFT", preview, "TOPLEFT", 16, -376, 318)
+    if previewProfessions.SetMaxLines then previewProfessions:SetMaxLines(2) end
+
     local previewFooter = Label(preview, "LOCAL PREVIEW · NOT YET VISIBLE TO OTHER PLAYERS",
         "GameFontNormalSmall", "BOTTOMLEFT", preview, "BOTTOMLEFT", 16, 18, 315)
     previewFooter:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
@@ -1168,6 +1207,7 @@ function ns:CreateProviderPage(parent)
         previewStatusDot = previewStatusDot,
         previewNote = previewNote,
         previewRows = previewRows,
+        previewProfessions = previewProfessions,
     }
     return page
 end
@@ -1462,6 +1502,132 @@ function ns:RefreshOrdersUI()
     end
 end
 
+function ns:RefreshProfessionServicesUI()
+    if not self.servicesChild then return end
+
+    local scan = self.ProfessionScan
+    local professions = scan and scan.professions or {}
+    local displayProfessions = {}
+    for _, profession in ipairs(professions) do
+        -- Enchanting already has a dedicated recipe workspace and legacy service card.
+        local name = string.lower(tostring(profession.name or ""))
+        if not name:find("enchant", 1, true) and tonumber(profession.professionID) ~= 333 then
+            displayProfessions[#displayProfessions + 1] = profession
+        end
+    end
+
+    if self.professionScanStatus then
+        self.professionScanStatus:SetText(scan and scan.message
+            or "Profession detection has not run yet.")
+    end
+    if self.professionEmpty then
+        self.professionEmpty:SetShown(#displayProfessions == 0)
+    end
+
+    local startY = (self.professionsHeaderY or 424) + 54
+    local rowHeight = 96
+    local visibleKeys = {}
+
+    for index, profession in ipairs(displayProfessions) do
+        local key = tostring(profession.key)
+        visibleKeys[key] = true
+        local row = self.professionRows[key]
+        if not row then
+            row = CreateFrame("Frame", nil, self.servicesChild)
+            row:SetSize(670, 86)
+            Background(row, COLORS.card)
+            Outline(row)
+
+            row.icon = row:CreateTexture(nil, "ARTWORK")
+            row.icon:SetSize(42, 42)
+            row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 12, -18)
+
+            row.name = Label(row, "", "GameFontNormal",
+                "TOPLEFT", row, "TOPLEFT", 66, -15, 250)
+            row.kind = Label(row, "", "GameFontNormalSmall",
+                "TOPLEFT", row, "TOPLEFT", 66, -40, 180)
+
+            row.skill = Label(row, "", "GameFontHighlightSmall",
+                "TOPLEFT", row, "TOPLEFT", 260, -18, 220)
+
+            row.open = Button(row, "Open & scan", 100, 24)
+            row.open:SetPoint("TOPRIGHT", row, "TOPRIGHT", -12, -10)
+
+            row.offer = Button(row, "Hidden", 82, 23)
+            row.offer:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 326, 10)
+
+            row.price = EditBox(row, 108, 48)
+            row.price:SetJustifyH("CENTER")
+            row.price:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 418, 8)
+
+            row.save = Button(row, "Save", 62, 23)
+            row.save:SetPoint("LEFT", row.price, "RIGHT", 8, 0)
+
+            self.professionRows[key] = row
+        end
+
+        row.name:SetText(profession.name)
+        row.kind:SetText(profession.isPrimary and "PRIMARY PROFESSION" or "SECONDARY PROFESSION")
+        row.kind:SetTextColor(
+            profession.isPrimary and COLORS.gold[1] or COLORS.muted[1],
+            profession.isPrimary and COLORS.gold[2] or COLORS.muted[2],
+            profession.isPrimary and COLORS.gold[3] or COLORS.muted[3]
+        )
+        row.icon:SetTexture(profession.icon or "Interface\Icons\INV_Misc_Book_09")
+
+        if profession.skillLoaded then
+            row.skill:SetText("SKILL  " .. tostring(profession.skillLevel)
+                .. " / " .. tostring(profession.maxSkillLevel)
+                .. (profession.recipeCount and ("  ·  " .. tostring(profession.recipeCount) .. " recipes") or ""))
+            row.skill:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
+        else
+            row.skill:SetText("Skill data not loaded · open profession to refresh")
+            row.skill:SetTextColor(0.88, 0.70, 0.42)
+        end
+
+        local config = ns:GetProfessionServiceConfig(key)
+        row.offer:SetText(config.enabled and "Offered" or "Hidden")
+        row.offer:SetActive(config.enabled == true, true)
+        if not row.price:HasFocus() then row.price:SetText(config.price or "") end
+
+        local professionID = profession.professionID
+        local skillLineID = profession.skillLineID
+        local professionKey = key
+        row.open:SetScript("OnClick", function()
+            local opened, reason = ns:OpenProfession(skillLineID, professionID, professionKey)
+            if not opened and self.professionScanStatus then
+                self.professionScanStatus:SetText(tostring(reason or "Could not open profession."))
+            end
+        end)
+        row.offer:SetScript("OnClick", function()
+            local current = ns:GetProfessionServiceConfig(professionKey)
+            ns:SetProfessionServiceEnabled(professionKey, not current.enabled)
+        end)
+
+        local function SaveProfessionPrice()
+            ns:SetProfessionServicePrice(professionKey, row.price:GetText())
+            row.price:ClearFocus()
+        end
+        row.save:SetScript("OnClick", SaveProfessionPrice)
+        row.price:SetScript("OnEnterPressed", SaveProfessionPrice)
+        row.price:SetScript("OnEscapePressed", function(self)
+            self:SetText(ns:GetProfessionServiceConfig(professionKey).price or "")
+            self:ClearFocus()
+        end)
+
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", self.servicesChild, "TOPLEFT", 4, -startY - ((index - 1) * rowHeight))
+        row:Show()
+    end
+
+    for key, row in pairs(self.professionRows or {}) do
+        if not visibleKeys[key] then row:Hide() end
+    end
+
+    local totalHeight = startY + (#displayProfessions * rowHeight) + 18
+    self.servicesChild:SetHeight(math.max(500, totalHeight))
+end
+
 function ns:RefreshUI()
     local profile = self:GetProfile()
 
@@ -1536,8 +1702,27 @@ function ns:RefreshUI()
                 row.frame:Hide()
             end
         end
+
+        local activeProfessionNames = {}
+        for _, profession in ipairs((self.ProfessionScan and self.ProfessionScan.professions) or {}) do
+            local name = string.lower(tostring(profession.name or ""))
+            if not name:find("enchant", 1, true) and tonumber(profession.professionID) ~= 333 then
+                local config = self:GetProfessionServiceConfig(profession.key)
+                if config and config.enabled then
+                    activeProfessionNames[#activeProfessionNames + 1] = tostring(profession.name)
+                end
+            end
+        end
+        if widgets.previewProfessions then
+            if #activeProfessionNames > 0 then
+                widgets.previewProfessions:SetText("PROFESSIONS  ·  " .. table.concat(activeProfessionNames, ", "))
+            else
+                widgets.previewProfessions:SetText("No additional profession services enabled.")
+            end
+        end
     end
 
+    self:RefreshProfessionServicesUI()
     self:RefreshCatalogUI()
     self:RefreshSpellbookUI()
     self:RefreshEnchantingUI()
