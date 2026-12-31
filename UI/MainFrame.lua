@@ -3440,7 +3440,7 @@ function ns:CreateMainFrame()
     logo:SetPoint("LEFT", header, "LEFT", 18, 0)
     local logoTexture = logo:CreateTexture(nil, "ARTWORK")
     logoTexture:SetAllPoints(logo)
-    logoTexture:SetTexture("Interface\\AddOns\\ArcaneDesk\\assets\\Mage-Services-Icon")
+    logoTexture:SetTexture("Interface\\AddOns\\ArcaneDesk\\assets\\ArcaneDesk-Icon")
 
     local title = Label(header, "ARCANEDESK", "GameFontNormalLarge", "TOPLEFT", header, "TOPLEFT", 68, -15, 300)
     title:SetTextColor(0.96, 0.88, 0.73)
