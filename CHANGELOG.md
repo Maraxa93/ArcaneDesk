@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.4-alpha
+- Increased the default workspace size and added a draggable resize handle.
+- Saved the window dimensions per character and restored them after reload.
+- Expanded profession and Enchanting recipe rows with the window width.
+
+
 ## 0.10.3-alpha
 - Moved Enchanting into the Primary Professions selector alongside learned primary professions.
 - Grouped Primary and Secondary professions on one screen, removing the separate top-level Enchanting tab.

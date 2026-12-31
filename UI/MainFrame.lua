@@ -2,8 +2,10 @@ local addonName, ns = ...
 ns = ns or _G.MageServices or {}
 _G.MageServices = ns
 
-local MAIN_WIDTH = 960
-local MAIN_HEIGHT = 650
+local MAIN_WIDTH = 1120
+local MAIN_HEIGHT = 760
+local MIN_MAIN_WIDTH = 820
+local MIN_MAIN_HEIGHT = 560
 
 local COLORS = {
     window = { 0.055, 0.064, 0.082, 0.98 },
@@ -2715,13 +2717,36 @@ function ns:CreateMainFrame()
     if self.mainFrame then return end
 
     local frame = CreateFrame("Frame", "MageServicesMainFrame", UIParent)
-    frame:SetSize(MAIN_WIDTH, MAIN_HEIGHT)
 
     local settings = self:GetProfile().settings or {}
-    -- Use a fresh key: the previous release could save an off-screen position.
-    local savedPosition = settings.mainFramePositionV2
     local uiWidth = UIParent:GetWidth() or MAIN_WIDTH
     local uiHeight = UIParent:GetHeight() or MAIN_HEIGHT
+    local maxWidth = math.max(MIN_MAIN_WIDTH, uiWidth - 24)
+    local maxHeight = math.max(MIN_MAIN_HEIGHT, uiHeight - 24)
+    local defaultWidth = math.min(MAIN_WIDTH, maxWidth)
+    local defaultHeight = math.min(MAIN_HEIGHT, maxHeight)
+    local savedSize = settings.mainFrameSizeV1
+    local initialWidth = defaultWidth
+    local initialHeight = defaultHeight
+    if type(savedSize) == "table" then
+        if type(savedSize.width) == "number" then
+            initialWidth = math.max(MIN_MAIN_WIDTH, math.min(maxWidth, savedSize.width))
+        end
+        if type(savedSize.height) == "number" then
+            initialHeight = math.max(MIN_MAIN_HEIGHT, math.min(maxHeight, savedSize.height))
+        end
+    end
+    frame:SetSize(initialWidth, initialHeight)
+    frame:SetResizable(true)
+    if frame.SetResizeBounds then
+        frame:SetResizeBounds(MIN_MAIN_WIDTH, MIN_MAIN_HEIGHT, maxWidth, maxHeight)
+    else
+        if frame.SetMinResize then frame:SetMinResize(MIN_MAIN_WIDTH, MIN_MAIN_HEIGHT) end
+        if frame.SetMaxResize then frame:SetMaxResize(maxWidth, maxHeight) end
+    end
+
+    -- Use a fresh key: the previous release could save an off-screen position.
+    local savedPosition = settings.mainFramePositionV2
 
     if type(savedPosition) == "table"
         and type(savedPosition.x) == "number"
@@ -2732,8 +2757,8 @@ function ns:CreateMainFrame()
         local centerY = savedPosition.y * uiHeight
 
         -- Keep the full window inside the usable screen area.
-        local halfWidth = math.min(MAIN_WIDTH / 2, uiWidth / 2)
-        local halfHeight = math.min(MAIN_HEIGHT / 2, uiHeight / 2)
+        local halfWidth = math.min(initialWidth / 2, uiWidth / 2)
+        local halfHeight = math.min(initialHeight / 2, uiHeight / 2)
         centerX = math.max(halfWidth, math.min(uiWidth - halfWidth, centerX))
         centerY = math.max(halfHeight, math.min(uiHeight - halfHeight, centerY))
         frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", centerX, centerY)
@@ -2818,7 +2843,7 @@ function ns:CreateMainFrame()
         frame:Hide()
     end)
 
-    local moving = false
+    local moving, sizing = false, false
     local function SaveFramePosition()
         local x, y = frame:GetCenter()
         local width = UIParent:GetWidth()
@@ -2829,8 +2854,8 @@ function ns:CreateMainFrame()
 
         -- Clamp the saved center as well, so an invalid drag cannot persist
         -- a position that hides the title bar outside the screen.
-        local halfWidth = math.min(MAIN_WIDTH / 2, width / 2)
-        local halfHeight = math.min(MAIN_HEIGHT / 2, height / 2)
+        local halfWidth = math.min((frame:GetWidth() or initialWidth) / 2, width / 2)
+        local halfHeight = math.min((frame:GetHeight() or initialHeight) / 2, height / 2)
         x = math.max(halfWidth, math.min(width - halfWidth, x))
         y = math.max(halfHeight, math.min(height - halfHeight, y))
 
@@ -2842,14 +2867,24 @@ function ns:CreateMainFrame()
         }
     end
 
+    local function SaveFrameSize()
+        local profile = ns:GetProfile()
+        profile.settings = profile.settings or {}
+        profile.settings.mainFrameSizeV1 = {
+            width = frame:GetWidth(),
+            height = frame:GetHeight(),
+        }
+    end
+
     frame:RegisterEvent("PLAYER_REGEN_DISABLED")
     frame:RegisterEvent("PLAYER_REGEN_ENABLED")
     frame:SetScript("OnEvent", function(self, event)
-        if event == "PLAYER_REGEN_DISABLED" and moving then
-            moving = false
+        if event == "PLAYER_REGEN_DISABLED" and (moving or sizing) then
+            moving, sizing = false, false
             if not (InCombatLockdown and InCombatLockdown()) then
                 frame:StopMovingOrSizing()
                 SaveFramePosition()
+                SaveFrameSize()
             end
         elseif event == "PLAYER_REGEN_ENABLED" then
             for _, rows in pairs(ns.catalogRows or {}) do
@@ -2869,13 +2904,14 @@ function ns:CreateMainFrame()
     end)
 
     frame:SetScript("OnHide", function()
-        if moving then
-            moving = false
+        if moving or sizing then
+            moving, sizing = false, false
             if not (InCombatLockdown and InCombatLockdown()) then
                 frame:StopMovingOrSizing()
             end
         end
         SaveFramePosition()
+        SaveFrameSize()
     end)
 
     -- Use WoW's native drag lifecycle so the drag reliably ends even when
@@ -2894,6 +2930,71 @@ function ns:CreateMainFrame()
             frame:StopMovingOrSizing()
             SaveFramePosition()
         end
+    end)
+
+    -- Drag the lower-right corner to resize; dimensions persist per character.
+    local resizeHandle = CreateFrame("Button", nil, frame)
+    resizeHandle:SetSize(20, 20)
+    resizeHandle:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
+    resizeHandle:SetFrameLevel(frame:GetFrameLevel() + 30)
+    resizeHandle:EnableMouse(true)
+    local grip = resizeHandle:CreateTexture(nil, "ARTWORK")
+    grip:SetSize(12, 12)
+    grip:SetPoint("BOTTOMRIGHT", resizeHandle, "BOTTOMRIGHT", -2, 2)
+    grip:SetTexture("Interface\\Buttons\\WHITE8X8")
+    grip:SetVertexColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3], 0.85)
+    local hover = resizeHandle:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints(resizeHandle)
+    hover:SetColorTexture(1, 1, 1, 0.12)
+    resizeHandle:SetScript("OnMouseDown", function(_, button)
+        if button ~= "LeftButton" or (InCombatLockdown and InCombatLockdown()) then return end
+        sizing = true
+        frame:StartSizing("BOTTOMRIGHT")
+    end)
+    resizeHandle:SetScript("OnMouseUp", function()
+        if not sizing then return end
+        sizing = false
+        if not (InCombatLockdown and InCombatLockdown()) then
+            frame:StopMovingOrSizing()
+            SaveFrameSize()
+            SaveFramePosition()
+            if ns.RefreshUI then ns:RefreshUI() end
+        end
+    end)
+    resizeHandle:SetScript("OnEnter", function()
+        GameTooltip:SetOwner(resizeHandle, "ANCHOR_TOPLEFT")
+        GameTooltip:SetText("Drag to resize Mage Services")
+        GameTooltip:Show()
+    end)
+    resizeHandle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    local function UpdateProfessionRowWidths()
+        local childWidth = math.max(700, (frame:GetWidth() or initialWidth) - 260)
+        local function UpdateRows(child, rows, isEnchanting)
+            if child then child:SetWidth(childWidth) end
+            for _, row in pairs(rows or {}) do
+                local rowWidth = childWidth - 16
+                row:SetWidth(rowWidth)
+                if row.name then row.name:SetWidth(math.max(250, rowWidth - (isEnchanting and 410 or 400))) end
+                if row.detail then row.detail:SetWidth(math.max(240, rowWidth - 410)) end
+                if row.description then row.description:SetWidth(math.max(240, rowWidth - 410)) end
+                if row.meta then row.meta:SetWidth(math.max(240, rowWidth - 410)) end
+                if row.offer and row.price and row.save then
+                    row.offer:ClearAllPoints()
+                    row.price:ClearAllPoints()
+                    row.save:ClearAllPoints()
+                    row.save:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -12, 8)
+                    row.price:SetPoint("RIGHT", row.save, "LEFT", -8, 0)
+                    row.offer:SetPoint("RIGHT", row.price, "LEFT", -8, 0)
+                end
+            end
+        end
+        UpdateRows(ns.professionCatalogChild, ns.professionCatalogRows, false)
+        UpdateRows(ns.enchantingChild, ns.enchantingRows, true)
+    end
+
+    frame:SetScript("OnSizeChanged", function()
+        UpdateProfessionRowWidths()
     end)
 
     local sidebar = CreateFrame("Frame", nil, frame)
@@ -2950,6 +3051,7 @@ function ns:CreateMainFrame()
     self.pages.settings = self:CreateSettingsPage(content)
 
     self.mainFrame = frame
+    UpdateProfessionRowWidths()
     self:ShowTab("overview")
     frame:Hide()
 end
@@ -2983,8 +3085,14 @@ SlashCmdList.MAGESERVICES = function(message)
         profile.settings = profile.settings or {}
         profile.settings.mainFramePosition = nil
         profile.settings.mainFramePositionV2 = nil
+        profile.settings.mainFrameSizeV1 = nil
         if not ns.mainFrame then ns:CreateMainFrame() end
         ns.mainFrame:StopMovingOrSizing()
+        local uiWidth = UIParent:GetWidth() or MAIN_WIDTH
+        local uiHeight = UIParent:GetHeight() or MAIN_HEIGHT
+        local resetWidth = math.min(MAIN_WIDTH, math.max(MIN_MAIN_WIDTH, uiWidth - 24))
+        local resetHeight = math.min(MAIN_HEIGHT, math.max(MIN_MAIN_HEIGHT, uiHeight - 24))
+        ns.mainFrame:SetSize(resetWidth, resetHeight)
         ns.mainFrame:ClearAllPoints()
         ns.mainFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
         ns.mainFrame:Show()
