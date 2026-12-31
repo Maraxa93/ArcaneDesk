@@ -75,6 +75,34 @@ local function Background(parent, color, layer)
     return texture
 end
 
+local function Outline(parent, color)
+    color = color or { 0.22, 0.25, 0.31, 1 }
+
+    local top = parent:CreateTexture(nil, "BORDER")
+    top:SetHeight(1)
+    top:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+    top:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+    SetTextureColor(top, color)
+
+    local bottom = parent:CreateTexture(nil, "BORDER")
+    bottom:SetHeight(1)
+    bottom:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
+    bottom:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+    SetTextureColor(bottom, color)
+
+    local left = parent:CreateTexture(nil, "BORDER")
+    left:SetWidth(1)
+    left:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+    left:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
+    SetTextureColor(left, color)
+
+    local right = parent:CreateTexture(nil, "BORDER")
+    right:SetWidth(1)
+    right:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+    right:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+    SetTextureColor(right, color)
+end
+
 local function Label(parent, text, font, point, relativeTo, relativePoint, x, y, width)
     local label = parent:CreateFontString(nil, "OVERLAY", font or "GameFontNormal")
     label:SetText(text or "")
@@ -101,6 +129,7 @@ local function Button(parent, text, width, height)
     button.background = button:CreateTexture(nil, "BACKGROUND")
     button.background:SetAllPoints(button)
     SetTextureColor(button.background, COLORS.panel)
+    Outline(button, { 0.24, 0.27, 0.33, 1 })
 
     button.accent = button:CreateTexture(nil, "ARTWORK")
     button.accent:SetWidth(4)
@@ -185,6 +214,7 @@ local function CreatePanel(parent, width, height, x, y, color)
     panel:SetSize(width, height)
     panel:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     Background(panel, color or COLORS.card)
+    Outline(panel)
     return panel
 end
 
@@ -204,11 +234,50 @@ local function CreateMetricCard(parent, x, title, value, detail)
 end
 
 local function EditBox(parent, width, maxLetters)
-    local editBox = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
-    editBox:SetSize(width or 170, 25)
+    local editBox = CreateFrame("EditBox", nil, parent)
+    editBox:SetSize(width or 170, 26)
     editBox:SetAutoFocus(false)
+    editBox:EnableMouse(true)
     editBox:SetMaxLetters(maxLetters or 64)
-    editBox:SetTextInsets(6, 6, 0, 0)
+    editBox:SetTextInsets(8, 8, 0, 0)
+    if editBox.SetFontObject and ChatFontNormal then
+        editBox:SetFontObject(ChatFontNormal)
+    end
+    editBox:SetTextColor(COLORS.text[1], COLORS.text[2], COLORS.text[3])
+
+    editBox.background = editBox:CreateTexture(nil, "BACKGROUND")
+    editBox.background:SetAllPoints(editBox)
+    editBox.background:SetColorTexture(0.045, 0.052, 0.068, 1)
+
+    editBox.border = {}
+    local function MakeEdge(point1, point2, widthValue, heightValue)
+        local edge = editBox:CreateTexture(nil, "BORDER")
+        edge:SetColorTexture(0.27, 0.30, 0.36, 1)
+        if widthValue then edge:SetWidth(widthValue) end
+        if heightValue then edge:SetHeight(heightValue) end
+        edge:SetPoint(point1, editBox, point1, 0, 0)
+        if point2 then edge:SetPoint(point2, editBox, point2, 0, 0) end
+        return edge
+    end
+    editBox.border.top = MakeEdge("TOPLEFT", "TOPRIGHT", nil, 1)
+    editBox.border.bottom = MakeEdge("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
+    editBox.border.left = MakeEdge("TOPLEFT", "BOTTOMLEFT", 1, nil)
+    editBox.border.right = MakeEdge("TOPRIGHT", "BOTTOMRIGHT", 1, nil)
+
+    local function SetFocused(focused)
+        local color = focused and COLORS.gold or { 0.27, 0.30, 0.36, 1 }
+        for _, edge in pairs(editBox.border) do
+            edge:SetColorTexture(color[1], color[2], color[3], 1)
+        end
+        editBox.background:SetColorTexture(
+            focused and 0.065 or 0.045,
+            focused and 0.071 or 0.052,
+            focused and 0.086 or 0.068,
+            1
+        )
+    end
+    editBox:SetScript("OnEditFocusGained", function() SetFocused(true) end)
+    editBox:SetScript("OnEditFocusLost", function() SetFocused(false) end)
     return editBox
 end
 
@@ -235,43 +304,55 @@ function ns:CreateOverviewPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
 
-    Label(page, "Command center", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 4, -8)
-    Label(page, "Your Mage Services at a glance. Manage your services, catalogue and profession offers from one place.",
-        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 4, -34, 690)
+    Label(page, "Arcane command center", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 6, -8)
+    Label(page, "A clear view of your Mage services, offers and profession progress.",
+        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 6, -34, 680)
 
     self.overviewWidgets = {
-        provider = CreateMetricCard(page, 4, "PROVIDER STATUS", "OFFLINE", "Your local profile"),
-        services = CreateMetricCard(page, 186, "ACTIVE SERVICES", "0", "Service categories enabled"),
-        offers = CreateMetricCard(page, 368, "CATALOGUE OFFERS", "0", "Items currently advertised"),
-        enchants = CreateMetricCard(page, 550, "KNOWN ENCHANTS", "0 / 226", "Recipes detected on this character"),
+        provider = CreateMetricCard(page, 4, "PROVIDER STATUS", "OFFLINE", "Character profile"),
+        services = CreateMetricCard(page, 186, "ACTIVE SERVICES", "0", "Enabled categories"),
+        offers = CreateMetricCard(page, 368, "LIVE OFFERS", "0", "Visible catalogue offers"),
+        enchants = CreateMetricCard(page, 550, "KNOWN ENCHANTS", "0 / 226", "Recipes on this character"),
     }
 
     local profilePanel = CreatePanel(page, 350, 190, 4, -218, COLORS.panel)
-    Label(profilePanel, "Provider profile", "GameFontNormalLarge", "TOPLEFT", profilePanel, "TOPLEFT", 16, -18)
-    self.overviewWidgets.profileName = Label(profilePanel, "No public display name set", "GameFontNormal", "TOPLEFT", profilePanel, "TOPLEFT", 16, -58, 310)
-    self.overviewWidgets.profileNote = Label(profilePanel, "Add a short note to describe your services.", "GameFontHighlightSmall", "TOPLEFT", profilePanel, "TOPLEFT", 16, -88, 310)
-    self.overviewWidgets.profileStatus = Label(profilePanel, "This profile is stored locally on this character.", "GameFontHighlightSmall", "BOTTOMLEFT", profilePanel, "BOTTOMLEFT", 16, 18, 310)
+    local profileAccent = profilePanel:CreateTexture(nil, "ARTWORK")
+    profileAccent:SetHeight(2)
+    profileAccent:SetPoint("TOPLEFT", profilePanel, "TOPLEFT", 1, -1)
+    profileAccent:SetPoint("TOPRIGHT", profilePanel, "TOPRIGHT", -1, -1)
+    SetTextureColor(profileAccent, COLORS.gold)
+
+    Label(profilePanel, "Provider profile", "GameFontNormalLarge", "TOPLEFT", profilePanel, "TOPLEFT", 16, -20)
+    self.overviewWidgets.profileName = Label(profilePanel, "No public display name set",
+        "GameFontNormal", "TOPLEFT", profilePanel, "TOPLEFT", 16, -58, 310)
+    self.overviewWidgets.profileNote = Label(profilePanel, "Add a short note to describe your services.",
+        "GameFontHighlightSmall", "TOPLEFT", profilePanel, "TOPLEFT", 16, -88, 310)
+    self.overviewWidgets.profileStatus = Label(profilePanel, "Profile settings are saved on this character.",
+        "GameFontHighlightSmall", "BOTTOMLEFT", profilePanel, "BOTTOMLEFT", 16, 18, 310)
 
     local quickPanel = CreatePanel(page, 350, 190, 370, -218, COLORS.panel)
-    Label(quickPanel, "Quick actions", "GameFontNormalLarge", "TOPLEFT", quickPanel, "TOPLEFT", 16, -18)
-    Label(quickPanel, "Jump straight to the tools you use most.", "GameFontHighlightSmall",
-        "TOPLEFT", quickPanel, "TOPLEFT", 16, -43, 310)
+    local quickAccent = quickPanel:CreateTexture(nil, "ARTWORK")
+    quickAccent:SetHeight(2)
+    quickAccent:SetPoint("TOPLEFT", quickPanel, "TOPLEFT", 1, -1)
+    quickAccent:SetPoint("TOPRIGHT", quickPanel, "TOPRIGHT", -1, -1)
+    SetTextureColor(quickAccent, COLORS.gold)
 
-    local manageEnchanting = Button(quickPanel, "Manage Enchanting", 145, 32)
-    manageEnchanting:SetPoint("TOPLEFT", quickPanel, "TOPLEFT", 16, -78)
-    manageEnchanting:SetScript("OnClick", function() self:ShowTab("enchanting") end)
+    Label(quickPanel, "Quick actions", "GameFontNormalLarge", "TOPLEFT", quickPanel, "TOPLEFT", 16, -20)
+    Label(quickPanel, "Open a workspace directly.", "GameFontHighlightSmall",
+        "TOPLEFT", quickPanel, "TOPLEFT", 16, -45, 310)
 
-    local manageCatalog = Button(quickPanel, "Open Item Catalog", 145, 32)
-    manageCatalog:SetPoint("TOPLEFT", quickPanel, "TOPLEFT", 174, -78)
-    manageCatalog:SetScript("OnClick", function() self:ShowTab("catalog") end)
-
-    local manageServices = Button(quickPanel, "Manage Services", 145, 32)
-    manageServices:SetPoint("TOPLEFT", quickPanel, "TOPLEFT", 16, -124)
-    manageServices:SetScript("OnClick", function() self:ShowTab("services") end)
-
-    local manageProvider = Button(quickPanel, "Provider Profile", 145, 32)
-    manageProvider:SetPoint("TOPLEFT", quickPanel, "TOPLEFT", 174, -124)
-    manageProvider:SetScript("OnClick", function() self:ShowTab("provider") end)
+    local actions = {
+        { label = "Enchanting", tab = "enchanting", x = 16, y = -76 },
+        { label = "Item Catalog", tab = "catalog", x = 174, y = -76 },
+        { label = "Services", tab = "services", x = 16, y = -122 },
+        { label = "Provider Profile", tab = "provider", x = 174, y = -122 },
+    }
+    for _, action in ipairs(actions) do
+        local button = Button(quickPanel, action.label, 145, 32)
+        button:SetPoint("TOPLEFT", quickPanel, "TOPLEFT", action.x, action.y)
+        local tab = action.tab
+        button:SetScript("OnClick", function() self:ShowTab(tab) end)
+    end
 
     return page
 end
@@ -324,32 +405,56 @@ end
 function ns:CreateServicesPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
-    Label(page, "Service catalogue", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Enable a service category and set your general advertised price.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 640)
+
+    Label(page, "Service management", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
+    Label(page, "Choose which Mage services you provide and set your general advertised price.",
+        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 650)
 
     self.serviceRows = {}
+    local serviceIcons = {
+        foodWater = 587,
+        portals = 10059,
+        enchanting = 7418,
+    }
+
     for index, serviceId in ipairs(self.ServiceOrder or {}) do
         local service = self.Services[serviceId]
         if service then
-            local top = -65 - ((index - 1) * 112)
             local row = CreateFrame("Frame", nil, page)
-            row:SetPoint("TOPLEFT", page, "TOPLEFT", 6, top)
-            row:SetSize(650, 103)
+            row:SetSize(690, 126)
+            row:SetPoint("TOPLEFT", page, "TOPLEFT", 6, -68 - ((index - 1) * 138))
+            Background(row, COLORS.card)
+            Outline(row)
 
-            Label(row, service.name, "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 8, -8)
-            Label(row, service.description, "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 8, -31, 420)
-            local status = Label(row, "Status: OFF", "GameFontNormalSmall", "TOPRIGHT", row, "TOPRIGHT", -118, -9)
+            local icon = row:CreateTexture(nil, "ARTWORK")
+            icon:SetSize(48, 48)
+            icon:SetPoint("TOPLEFT", row, "TOPLEFT", 16, -17)
+            SetSpellIcon(icon, serviceIcons[serviceId])
 
-            local toggle = Button(row, "Enable", 92, 24)
-            toggle:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -29)
-            Label(row, "General advertised price", "GameFontNormalSmall", "BOTTOMLEFT", row, "BOTTOMLEFT", 8, 12)
+            Label(row, string.upper(service.name), "GameFontNormalSmall",
+                "TOPLEFT", row, "TOPLEFT", 78, -18, 340)
+                :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+            local description = Label(row, service.description, "GameFontHighlightSmall",
+                "TOPLEFT", row, "TOPLEFT", 78, -43, 390)
+            if description.SetMaxLines then description:SetMaxLines(2) end
 
-            local price = EditBox(row, 165, 48)
+            local status = Label(row, "● OFFLINE", "GameFontNormalSmall",
+                "TOPRIGHT", row, "TOPRIGHT", -16, -18, 110)
+            status:SetJustifyH("RIGHT")
+
+            local toggle = Button(row, "Enable service", 126, 27)
+            toggle:SetPoint("TOPRIGHT", row, "TOPRIGHT", -16, -48)
+
+            local priceLabel = Label(row, "GENERAL PRICE", "GameFontNormalSmall",
+                "BOTTOMLEFT", row, "BOTTOMLEFT", 78, 20, 110)
+            priceLabel:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
+
+            local price = EditBox(row, 135, 48)
             price:SetJustifyH("CENTER")
-            price:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 155, 7)
+            price:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 190, 12)
 
-            local save = Button(row, "Save price", 92, 22)
-            save:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 335, 8)
+            local save = Button(row, "Save price", 94, 25)
+            save:SetPoint("LEFT", price, "RIGHT", 10, 0)
 
             local id = service.id
             toggle:SetScript("OnClick", function()
@@ -368,8 +473,9 @@ function ns:CreateServicesPage(parent)
                 self:ClearFocus()
             end)
 
-            self.serviceRows[id] = { status = status, toggle = toggle, price = price }
-            if index < #self.ServiceOrder then AddSectionDivider(row, -101) end
+            self.serviceRows[id] = {
+                status = status, toggle = toggle, price = price, icon = icon,
+            }
         end
     end
     return page
@@ -379,9 +485,9 @@ function ns:CreateCatalogPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
 
-    Label(page, "Service item catalogue", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Browse your conjured items and portal destinations. Manage each offer independently.",
-        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 570)
+    Label(page, "Item catalogue", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
+    Label(page, "Manage conjured supplies and destination portals as individual offers.",
+        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 590)
 
     self.catalogScanStatus = Label(page, "Spellbook scan pending...", "GameFontNormalSmall",
         "TOPLEFT", page, "TOPLEFT", 8, -55, 500)
@@ -392,10 +498,10 @@ function ns:CreateCatalogPage(parent)
         if ns.ScanSpellbook then ns:ScanSpellbook() end
     end)
 
-    local scroll, child = CreateScrollArea(page, -110, -28)
+    local scroll, child = CreateScrollArea(page, -112, -28)
     self.catalogScroll = scroll
     self.catalogChild = child
-    child:SetWidth(700)
+    child:SetWidth(690)
 
     self.catalogRows = {}
     local categories = {
@@ -413,37 +519,44 @@ function ns:CreateCatalogPage(parent)
             self:ShowCatalogCategory(categoryID)
         end)
         self.catalogCategoryButtons[categoryID] = button
+    end
 
+    for _, category in ipairs(categories) do
+        local categoryID = category.id
         local definitions = self.Catalogs[categoryID] or {}
         self.catalogRows[categoryID] = {}
 
         for rowIndex, item in ipairs(definitions) do
-            local row = CreateFrame("Frame", nil, self.catalogChild)
-            row:SetSize(640, 68)
-            row:SetPoint("TOPLEFT", self.catalogChild, "TOPLEFT", 4, -4 - ((rowIndex - 1) * 74))
+            local row = CreateFrame("Frame", nil, child)
+            row:SetSize(670, 68)
+            row:SetPoint("TOPLEFT", child, "TOPLEFT", 4, -4 - ((rowIndex - 1) * 74))
             Background(row, COLORS.card)
+            Outline(row)
 
             local icon = row:CreateTexture(nil, "ARTWORK")
-            icon:SetSize(42, 42)
-            icon:SetPoint("LEFT", row, "LEFT", 10, 0)
+            icon:SetSize(44, 44)
+            icon:SetPoint("LEFT", row, "LEFT", 12, 0)
             SetSpellIcon(icon, item.iconSpellID)
 
-            local name = Label(row, item.name, "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 62, -12, 174)
-            local detail = Label(row, item.detail, "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 62, -34, 174)
+            local name = Label(row, item.name, "GameFontNormal",
+                "TOPLEFT", row, "TOPLEFT", 68, -13, 174)
+            local detail = Label(row, item.detail, "GameFontHighlightSmall",
+                "TOPLEFT", row, "TOPLEFT", 68, -35, 174)
             if detail.SetMaxLines then detail:SetMaxLines(2) end
 
-            local detected = Label(row, "Unknown", "GameFontNormalSmall",
-                "TOPRIGHT", row, "TOPRIGHT", -8, -9, 94)
+            local detected = Label(row, "UNKNOWN", "GameFontNormalSmall",
+                "TOPRIGHT", row, "TOPRIGHT", -12, -10, 104)
+            detected:SetJustifyH("RIGHT")
 
-            local offer = Button(row, "Hidden", 76, 23)
-            offer:SetPoint("TOPLEFT", row, "TOPLEFT", 250, -23)
+            local offer = Button(row, "Hidden", 78, 24)
+            offer:SetPoint("TOPLEFT", row, "TOPLEFT", 260, -22)
 
-            local price = EditBox(row, 120, 48)
+            local price = EditBox(row, 112, 48)
             price:SetJustifyH("CENTER")
-            price:SetPoint("TOPLEFT", row, "TOPLEFT", 336, -22)
+            price:SetPoint("TOPLEFT", row, "TOPLEFT", 348, -21)
 
-            local save = Button(row, "Save", 62, 23)
-            save:SetPoint("TOPLEFT", row, "TOPLEFT", 466, -23)
+            local save = Button(row, "Save", 62, 24)
+            save:SetPoint("TOPLEFT", row, "TOPLEFT", 470, -21)
 
             local itemKey = item.key
             offer:SetScript("OnClick", function()
@@ -473,6 +586,7 @@ function ns:CreateCatalogPage(parent)
     self:ShowCatalogCategory("food")
     return page
 end
+
 function ns:ShowCatalogCategory(categoryID)
     self.currentCatalogCategory = categoryID
 
@@ -485,10 +599,11 @@ function ns:ShowCatalogCategory(categoryID)
 
     if self.catalogChild then
         self.catalogChild:SetHeight(math.max(48, (#definitions * 74) + 8))
-        self.catalogScroll:SetVerticalScroll(0)
+        if self.catalogScroll then self.catalogScroll:SetVerticalScroll(0) end
     end
     self:RefreshCatalogUI()
 end
+
 function ns:RefreshCatalogUI()
     local profile = self:GetProfile()
     local scan = self.SpellScan
@@ -508,12 +623,13 @@ function ns:RefreshCatalogUI()
             if config then
                 SetSpellIcon(widgets.icon, widgets.iconSpellID)
                 widgets.offer:SetText(config.enabled and "Offered" or "Hidden")
+                widgets.offer:SetActive(config.enabled == true, true)
                 if not widgets.price:HasFocus() then
                     widgets.price:SetText(config.price or "")
                 end
 
                 if not scan or not scan.available then
-                    widgets.detected:SetText("Unknown")
+                    widgets.detected:SetText("UNKNOWN")
                     widgets.detected:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
                 elseif scan.knownCatalog[category] and scan.knownCatalog[category][key] then
                     widgets.detected:SetText("LEARNED")
@@ -531,10 +647,13 @@ function ns:RefreshCatalogUI()
     end
 
     for category, button in pairs(self.catalogCategoryButtons or {}) do
-        button:SetText(category == "food" and "Food" or category == "water" and "Water" or "Portals")
+        local categoryLabel = category == "food" and "Food"
+            or category == "water" and "Water" or "Portals"
+        button:SetText(categoryLabel)
         button:SetActive(category == self.currentCatalogCategory, true)
     end
 end
+
 function ns:CreateSpellbookPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
@@ -943,9 +1062,18 @@ function ns:RefreshUI()
     for id, widgets in pairs(self.serviceRows or {}) do
         local config = profile.services[id]
         if config then
-            widgets.status:SetText(config.enabled and "Status: ON" or "Status: OFF")
-            widgets.toggle:SetText(config.enabled and "Disable" or "Enable")
-            if not widgets.price:HasFocus() then widgets.price:SetText(config.price or "") end
+            local enabled = config.enabled == true
+            widgets.status:SetText(enabled and "● AVAILABLE" or "● OFFLINE")
+            widgets.status:SetTextColor(
+                enabled and COLORS.green[1] or COLORS.muted[1],
+                enabled and COLORS.green[2] or COLORS.muted[2],
+                enabled and COLORS.green[3] or COLORS.muted[3]
+            )
+            widgets.toggle:SetText(enabled and "Disable service" or "Enable service")
+            widgets.toggle:SetActive(enabled, true)
+            if not widgets.price:HasFocus() then
+                widgets.price:SetText(config.price or "")
+            end
         end
     end
 
