@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.25-alpha
+- Rebranded the addon as ArcaneDesk, including the addon manifest, namespace, SavedVariables and /ad slash command.
+- Added the new ArcaneDesk icon and updated the in-game header texture.
+- Replaced the destructive History clear action with non-destructive period filters: Today, Last 7 Days, This Month and All Time.
+- Fixed History period filtering to use the timestamp when gold was recorded.
+- Fixed History empty-state layout so it no longer overlaps the period filter buttons.
+
 ## 0.10.22-alpha
 - Fixed Discovery provider summaries dropping Enchanting when earlier Mage utility and profession offers filled the former 84-character offer field.
 - Prioritized Enchanting above secondary profession offers and expanded the offer budget dynamically while keeping the full addon-message packet within 250 bytes.
