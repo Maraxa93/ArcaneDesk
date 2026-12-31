@@ -3,11 +3,13 @@ ns = ns or _G.MageServices or {}
 _G.MageServices = ns
 
 ns.Services = ns.Services or {}
+ns.ServiceOrder = ns.ServiceOrder or {}
 ns.Services.portals = {
     id = "portals",
     name = "Portals",
     description = "Portal services to destinations your character can access.",
 }
+ns.ServiceOrder[2] = "portals"
 
 ns.Catalogs = ns.Catalogs or {}
 ns.Catalogs.portals = {
