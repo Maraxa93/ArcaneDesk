@@ -519,7 +519,7 @@ end)
 
 test("gold history periods filter receipts without deleting saved orders or gold", function()
     resetDatabase()
-    local now = time()
+    local now = os.time()
     local todayStart = ns:GetGoldReceivedPeriodStart("today", now)
     local monthStart = ns:GetGoldReceivedPeriodStart("month", now)
     local weekStart = ns:GetGoldReceivedPeriodStart("week", now)
