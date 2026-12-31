@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.8-alpha
+- Redesigned Spellbook as bordered spell cards with icons, rank details and colored category labels.
+- Added spellbook category counters for Food, Water and Portals.
+- Redesigned Enchanting as recipe cards with larger icons, status colors, category/skill metadata and better spacing.
+- Kept Known, Missing and All filters, search, recipe scanning and offer-price actions intact.
+
 ## 0.6.7-alpha
 - Introduced a consistent bordered card style and dark custom input fields.
 - Refreshed the Overview dashboard with clearer metric cards and profile/action panels.
