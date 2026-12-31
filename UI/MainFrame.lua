@@ -381,11 +381,15 @@ function ns:RefreshOverviewUI()
 
     local known = #(self.KnownEnchantingRecipes or {})
     local total = #(self.EnchantingRecipes or {})
-    widgets.provider.value:SetText(provider.enabled and "AVAILABLE" or "OFFLINE")
-    widgets.provider.value:SetTextColor(provider.enabled and COLORS.green[1] or COLORS.red[1],
-        provider.enabled and COLORS.green[2] or COLORS.red[2],
-        provider.enabled and COLORS.green[3] or COLORS.red[3])
-    widgets.provider.detail:SetText(provider.enabled and "Profile enabled locally" or "Profile currently disabled")
+    local providerStatus = provider.status or (provider.enabled and "available" or "offline")
+    local providerLabel = providerStatus == "available" and "AVAILABLE"
+        or providerStatus == "busy" and "BUSY" or "OFFLINE"
+    local providerColor = providerStatus == "available" and COLORS.green
+        or providerStatus == "busy" and { 0.9, 0.68, 0.34 } or COLORS.red
+    widgets.provider.value:SetText(providerLabel)
+    widgets.provider.value:SetTextColor(providerColor[1], providerColor[2], providerColor[3])
+    widgets.provider.detail:SetText(providerStatus == "offline"
+        and "Profile not accepting requests" or "Profile status saved locally")
     widgets.services.value:SetText(tostring(enabledServices))
     widgets.services.detail:SetText("Service categories enabled")
     widgets.offers.value:SetText(tostring(activeOffers))
@@ -1015,61 +1019,137 @@ end
 function ns:CreateProviderPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints(parent)
+
     Label(page, "Provider profile", "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 8, -8)
-    Label(page, "Configure how your Mage service profile should appear to other players.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 640)
+    Label(page, "Build the profile customers will see when provider discovery is enabled.",
+        "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 8, -32, 650)
 
-    Label(page, "Public display name", "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -82)
-    local displayName = EditBox(page, 260, 48)
-    displayName:SetPoint("TOPLEFT", page, "TOPLEFT", 12, -108)
+    local editor = CreatePanel(page, 330, 420, 8, -66, COLORS.card)
+    local editorAccent = editor:CreateTexture(nil, "ARTWORK")
+    editorAccent:SetHeight(2)
+    editorAccent:SetPoint("TOPLEFT", editor, "TOPLEFT", 1, -1)
+    editorAccent:SetPoint("TOPRIGHT", editor, "TOPRIGHT", -1, -1)
+    SetTextureColor(editorAccent, COLORS.gold)
 
-    local saveName = Button(page, "Save name", 105, 25)
-    saveName:SetPoint("LEFT", displayName, "RIGHT", 12, 0)
-    saveName:SetScript("OnClick", function()
+    Label(editor, "PROFILE DETAILS", "GameFontNormalSmall", "TOPLEFT", editor, "TOPLEFT", 16, -22, 280)
+        :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+
+    Label(editor, "Public display name", "GameFontNormal", "TOPLEFT", editor, "TOPLEFT", 16, -62)
+    local displayName = EditBox(editor, 220, 48)
+    displayName:SetPoint("TOPLEFT", editor, "TOPLEFT", 16, -88)
+
+    local saveName = Button(editor, "Save", 64, 25)
+    saveName:SetPoint("LEFT", displayName, "RIGHT", 8, 0)
+    local function SaveName()
         ns:SetProviderDisplayName(displayName:GetText())
         displayName:ClearFocus()
-    end)
-    displayName:SetScript("OnEnterPressed", function()
-        ns:SetProviderDisplayName(displayName:GetText())
-        displayName:ClearFocus()
-    end)
+    end
+    saveName:SetScript("OnClick", SaveName)
+    displayName:SetScript("OnEnterPressed", SaveName)
     displayName:SetScript("OnEscapePressed", function(self)
         self:SetText(ns:GetProfile().provider.displayName or "")
         self:ClearFocus()
     end)
 
-    Label(page, "Short provider note", "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -160)
-    local note = EditBox(page, 390, 100)
-    note:SetPoint("TOPLEFT", page, "TOPLEFT", 12, -186)
+    Label(editor, "Short provider note", "GameFontNormal", "TOPLEFT", editor, "TOPLEFT", 16, -145)
+    local note = EditBox(editor, 290, 100)
+    note:SetPoint("TOPLEFT", editor, "TOPLEFT", 16, -171)
 
-    local saveNote = Button(page, "Save note", 105, 25)
-    saveNote:SetPoint("LEFT", note, "RIGHT", 12, 0)
-    saveNote:SetScript("OnClick", function()
+    local saveNote = Button(editor, "Save note", 100, 25)
+    saveNote:SetPoint("TOPLEFT", editor, "TOPLEFT", 16, -207)
+    local function SaveNote()
         ns:SetProviderNote(note:GetText())
         note:ClearFocus()
-    end)
-    note:SetScript("OnEnterPressed", function()
-        ns:SetProviderNote(note:GetText())
-        note:ClearFocus()
-    end)
+    end
+    saveNote:SetScript("OnClick", SaveNote)
+    note:SetScript("OnEnterPressed", SaveNote)
     note:SetScript("OnEscapePressed", function(self)
         self:SetText(ns:GetProfile().provider.note or "")
         self:ClearFocus()
     end)
 
-    local availability = Label(page, "Provider status: OFFLINE", "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -250)
-    local toggle = Button(page, "Enable provider profile", 200, 28)
-    toggle:SetPoint("TOPLEFT", page, "TOPLEFT", 12, -278)
-    toggle:SetScript("OnClick", function()
-        local provider = ns:GetProfile().provider
-        ns:SetProviderEnabled(not provider.enabled)
-    end)
+    AddSectionDivider(editor, -250)
+    Label(editor, "AVAILABILITY", "GameFontNormalSmall", "TOPLEFT", editor, "TOPLEFT", 16, -272)
+        :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+    Label(editor, "Choose the status shown on your provider profile.",
+        "GameFontHighlightSmall", "TOPLEFT", editor, "TOPLEFT", 16, -294, 285)
 
-    AddSectionDivider(page, -330)
-    Label(page, "Local profile only", "GameFontNormal", "TOPLEFT", page, "TOPLEFT", 12, -350)
-    Label(page, "Your profile and prices are saved on this character. Enabling this setting does not publish you to a global list yet; player discovery will arrive in a later release.", "GameFontHighlightSmall", "TOPLEFT", page, "TOPLEFT", 12, -374, 610)
+    local statusButtons = {}
+    local statusOptions = {
+        { id = "available", label = "Available", width = 92 },
+        { id = "busy", label = "Busy", width = 76 },
+        { id = "offline", label = "Offline", width = 82 },
+    }
+    local x = 16
+    for _, option in ipairs(statusOptions) do
+        local button = Button(editor, option.label, option.width, 28)
+        button:SetPoint("TOPLEFT", editor, "TOPLEFT", x, -328)
+        local status = option.id
+        button:SetScript("OnClick", function()
+            ns:SetProviderStatus(status)
+        end)
+        statusButtons[status] = button
+        x = x + option.width + 6
+    end
+
+    Label(editor, "Saved on this character. Network publishing is not active yet.",
+        "GameFontHighlightSmall", "BOTTOMLEFT", editor, "BOTTOMLEFT", 16, 18, 290)
+
+    local preview = CreatePanel(page, 350, 420, 354, -66, COLORS.panel)
+    local previewAccent = preview:CreateTexture(nil, "ARTWORK")
+    previewAccent:SetHeight(2)
+    previewAccent:SetPoint("TOPLEFT", preview, "TOPLEFT", 1, -1)
+    previewAccent:SetPoint("TOPRIGHT", preview, "TOPRIGHT", -1, -1)
+    SetTextureColor(previewAccent, COLORS.gold)
+
+    Label(preview, "PUBLIC PROFILE PREVIEW", "GameFontNormalSmall",
+        "TOPLEFT", preview, "TOPLEFT", 16, -22, 310)
+        :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+
+    local previewName = Label(preview, "Your Mage name", "GameFontNormalLarge",
+        "TOPLEFT", preview, "TOPLEFT", 16, -62, 310)
+    local previewStatus = Label(preview, "● OFFLINE", "GameFontNormalSmall",
+        "TOPLEFT", preview, "TOPLEFT", 16, -92, 310)
+    local previewNote = Label(preview, "Your provider note will appear here.",
+        "GameFontHighlightSmall", "TOPLEFT", preview, "TOPLEFT", 16, -119, 310)
+    if previewNote.SetMaxLines then previewNote:SetMaxLines(3) end
+
+    AddSectionDivider(preview, -174)
+    Label(preview, "SERVICES", "GameFontNormalSmall",
+        "TOPLEFT", preview, "TOPLEFT", 16, -196, 300)
+        :SetTextColor(COLORS.gold[1], COLORS.gold[2], COLORS.gold[3])
+
+    local previewRows = {}
+    local rowY = -224
+    for _, serviceID in ipairs(self.ServiceOrder or {}) do
+        local service = self.Services[serviceID]
+        if service then
+            local row = CreateFrame("Frame", nil, preview)
+            row:SetSize(318, 42)
+            row:SetPoint("TOPLEFT", preview, "TOPLEFT", 16, rowY)
+
+            local name = Label(row, service.name, "GameFontNormal",
+                "LEFT", row, "LEFT", 0, 0, 185)
+            local price = Label(row, "Not offered", "GameFontHighlightSmall",
+                "RIGHT", row, "RIGHT", 0, 0, 115)
+            price:SetJustifyH("RIGHT")
+            previewRows[serviceID] = { frame = row, name = name, price = price }
+            rowY = rowY - 48
+        end
+    end
+
+    local previewFooter = Label(preview, "LOCAL PREVIEW · NOT YET VISIBLE TO OTHER PLAYERS",
+        "GameFontNormalSmall", "BOTTOMLEFT", preview, "BOTTOMLEFT", 16, 18, 315)
+    previewFooter:SetTextColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3])
 
     self.providerWidgets = {
-        displayName = displayName, note = note, availability = availability, toggle = toggle,
+        displayName = displayName,
+        note = note,
+        statusButtons = statusButtons,
+        previewName = previewName,
+        previewStatus = previewStatus,
+        previewNote = previewNote,
+        previewRows = previewRows,
     }
     return page
 end
@@ -1117,22 +1197,56 @@ function ns:RefreshUI()
         end
     end
 
+    local provider = profile.provider or {}
+    local providerStatus = provider.status or (provider.enabled and "available" or "offline")
+    local statusText = providerStatus == "available" and "PROVIDER AVAILABLE"
+        or providerStatus == "busy" and "PROVIDER BUSY" or "PROVIDER OFFLINE"
+    local statusColor = providerStatus == "available" and COLORS.green
+        or providerStatus == "busy" and { 0.9, 0.68, 0.34 } or COLORS.muted
+
     if self.headerStatus then
-        local providerActive = profile.provider and profile.provider.enabled == true
-        self.headerStatus:SetText(providerActive and "PROVIDER AVAILABLE" or "PROVIDER OFFLINE")
-        self.headerStatus:SetTextColor(
-            providerActive and COLORS.green[1] or COLORS.muted[1],
-            providerActive and COLORS.green[2] or COLORS.muted[2],
-            providerActive and COLORS.green[3] or COLORS.muted[3]
-        )
+        self.headerStatus:SetText(statusText)
+        self.headerStatus:SetTextColor(statusColor[1], statusColor[2], statusColor[3])
     end
 
     if self.providerWidgets then
-        local provider = profile.provider
-        self.providerWidgets.availability:SetText(provider.enabled and "Provider status: AVAILABLE (local)" or "Provider status: OFFLINE")
-        self.providerWidgets.toggle:SetText(provider.enabled and "Disable provider profile" or "Enable provider profile")
-        if not self.providerWidgets.displayName:HasFocus() then self.providerWidgets.displayName:SetText(provider.displayName or "") end
-        if not self.providerWidgets.note:HasFocus() then self.providerWidgets.note:SetText(provider.note or "") end
+        local widgets = self.providerWidgets
+        local statusLabel = providerStatus == "available" and "● AVAILABLE"
+            or providerStatus == "busy" and "● BUSY" or "● OFFLINE"
+
+        if not widgets.displayName:HasFocus() then
+            widgets.displayName:SetText(provider.displayName or "")
+        end
+        if not widgets.note:HasFocus() then
+            widgets.note:SetText(provider.note or "")
+        end
+
+        if widgets.statusButtons then
+            for status, button in pairs(widgets.statusButtons) do
+                button:SetActive(status == providerStatus, true)
+            end
+        end
+        if widgets.previewName then
+            local displayName = tostring(provider.displayName or "")
+            widgets.previewName:SetText(displayName ~= "" and displayName or "Your Mage name")
+            widgets.previewStatus:SetText(statusLabel)
+            widgets.previewStatus:SetTextColor(statusColor[1], statusColor[2], statusColor[3])
+            local note = tostring(provider.note or "")
+            widgets.previewNote:SetText(note ~= "" and note or "Your provider note will appear here.")
+        end
+
+        for serviceID, row in pairs(widgets.previewRows or {}) do
+            local setting = profile.services and profile.services[serviceID]
+            if setting and setting.enabled then
+                row.frame:Show()
+                row.name:SetText(self.Services[serviceID].name)
+                local price = tostring(setting.price or "")
+                row.price:SetText(price ~= "" and price or "Price on request")
+                row.price:SetTextColor(COLORS.green[1], COLORS.green[2], COLORS.green[3])
+            else
+                row.frame:Hide()
+            end
+        end
     end
 
     self:RefreshCatalogUI()
