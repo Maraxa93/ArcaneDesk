@@ -9,6 +9,12 @@ local function EnsureTable(parent, key)
     return parent[key]
 end
 
+local function NormalizeOrderPlayer(name)
+    name = tostring(name or ""):match("^%s*(.-)%s*$") or ""
+    name = name:match("^([^%-]+)") or name
+    return string.lower(name)
+end
+
 function ns:InitializeDatabase()
     MageServicesDB = type(MageServicesDB) == "table" and MageServicesDB or {}
     local profile = EnsureTable(MageServicesDB, "profile")
@@ -138,7 +144,7 @@ function ns:AddRemoteOrder(order)
 
     for _, existing in ipairs(orders) do
         if existing.remote == true and tostring(existing.remoteID) == remoteID
-            and string.lower(tostring(existing.peer or "")) == string.lower(peer)
+            and NormalizeOrderPlayer(existing.peer) == NormalizeOrderPlayer(peer)
             and existing.role == role then
             return true, existing, false
         end
@@ -169,7 +175,8 @@ function ns:AddRemoteOrder(order)
         remoteID = remoteID,
         remote = true,
         role = role,
-        peer = peer,
+        peer = NormalizeOrderPlayer(peer),
+        peerDisplay = tostring(order.peerDisplay or peer),
         buyer = tostring(order.buyer or peer),
         service = tostring(order.service or "Service"),
         request = tostring(order.request or ""),
@@ -197,7 +204,7 @@ function ns:ApplyRemoteOrderStatus(peer, remoteID, status)
     }
     for _, order in ipairs(self:GetOrders()) do
         if order.remote == true and tostring(order.remoteID) == tostring(remoteID)
-            and string.lower(tostring(order.peer or "")) == string.lower(tostring(peer or "")) then
+            and NormalizeOrderPlayer(order.peer) == NormalizeOrderPlayer(peer) then
             local role = order.role == "provider" and "provider" or "buyer"
             if not (allowed[role] and allowed[role][order.status]
                 and allowed[role][order.status][status]) then
