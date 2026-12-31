@@ -448,7 +448,11 @@ function ns:CreateServicesPage(parent)
             local statusDot = row:CreateTexture(nil, "ARTWORK")
             statusDot:SetSize(7, 7)
             statusDot:SetPoint("RIGHT", status, "LEFT", -7, 0)
-            statusDot:SetColorTexture(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3], 1)
+            statusDot:SetTexture("Interface\\Buttons\\WHITE8X8")
+            if statusDot.SetMask then
+                pcall(statusDot.SetMask, statusDot, "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+            end
+            statusDot:SetVertexColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3], 1)
 
             local toggle = Button(row, "Enable service", 126, 27)
             toggle:SetPoint("TOPRIGHT", row, "TOPRIGHT", -16, -48)
@@ -1116,7 +1120,11 @@ function ns:CreateProviderPage(parent)
     local previewStatusDot = preview:CreateTexture(nil, "ARTWORK")
     previewStatusDot:SetSize(7, 7)
     previewStatusDot:SetPoint("TOPLEFT", preview, "TOPLEFT", 17, -91)
-    previewStatusDot:SetColorTexture(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3], 1)
+    previewStatusDot:SetTexture("Interface\\Buttons\\WHITE8X8")
+    if previewStatusDot.SetMask then
+        pcall(previewStatusDot.SetMask, previewStatusDot, "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+    end
+    previewStatusDot:SetVertexColor(COLORS.muted[1], COLORS.muted[2], COLORS.muted[3], 1)
     local previewStatus = Label(preview, "OFFLINE", "GameFontNormalSmall",
         "TOPLEFT", preview, "TOPLEFT", 30, -92, 296)
     local previewNote = Label(preview, "Your provider note will appear here.",
@@ -1377,27 +1385,28 @@ function ns:RefreshOrdersUI()
         row.status:SetText(statusLabels[status] or string.upper(status))
         row.status:SetTextColor(color[1], color[2], color[3])
 
+        local currentOrderID = order.id
         row.primary:Hide()
         row.secondary:Hide()
         if status == "pending" then
             row.primary:SetText("Accept")
             row.primary:SetScript("OnClick", function()
-                ns:SetOrderStatus(order.id, "accepted")
+                ns:SetOrderStatus(currentOrderID, "accepted")
             end)
             row.secondary:SetText("Decline")
             row.secondary:SetScript("OnClick", function()
-                ns:SetOrderStatus(order.id, "declined")
+                ns:SetOrderStatus(currentOrderID, "declined")
             end)
             row.primary:Show()
             row.secondary:Show()
         elseif status == "accepted" then
             row.primary:SetText("Complete")
             row.primary:SetScript("OnClick", function()
-                ns:SetOrderStatus(order.id, "completed")
+                ns:SetOrderStatus(currentOrderID, "completed")
             end)
             row.secondary:SetText("Cancel")
             row.secondary:SetScript("OnClick", function()
-                ns:SetOrderStatus(order.id, "cancelled")
+                ns:SetOrderStatus(currentOrderID, "cancelled")
             end)
             row.primary:Show()
             row.secondary:Show()
@@ -1428,7 +1437,7 @@ function ns:RefreshUI()
             local color = enabled and COLORS.green or COLORS.muted
             widgets.status:SetTextColor(color[1], color[2], color[3])
             if widgets.statusDot then
-                widgets.statusDot:SetColorTexture(color[1], color[2], color[3], 1)
+                widgets.statusDot:SetVertexColor(color[1], color[2], color[3], 1)
             end
             widgets.toggle:SetText(enabled and "Disable service" or "Enable service")
             widgets.toggle:SetActive(enabled, true)
@@ -1473,7 +1482,7 @@ function ns:RefreshUI()
             widgets.previewStatus:SetText(statusLabel)
             widgets.previewStatus:SetTextColor(statusColor[1], statusColor[2], statusColor[3])
             if widgets.previewStatusDot then
-                widgets.previewStatusDot:SetColorTexture(statusColor[1], statusColor[2], statusColor[3], 1)
+                widgets.previewStatusDot:SetVertexColor(statusColor[1], statusColor[2], statusColor[3], 1)
             end
             local note = tostring(provider.note or "")
             widgets.previewNote:SetText(note ~= "" and note or "Your provider note will appear here.")
